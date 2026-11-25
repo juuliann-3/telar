@@ -7,7 +7,7 @@ import { abrirDiaria } from '../data/repo';
 import { crearBase, crearRegistro, setValor, TITULO } from '../data/bases';
 import { cn } from '../ui/cn';
 import { useToast } from '../ui/overlays';
-import { AgendaMes, CabeceraMes, MesGrid, useMes, type Evento } from '../ui/MesGrid';
+import { AgendaMes, CabeceraMes, MesGrid, SemanaGrid, useMes, type Evento } from '../ui/MesGrid';
 import { ir } from '../lib/router';
 import Shell from '../shell/Shell';
 
@@ -16,7 +16,7 @@ export const fechaDeBase = (b: Pagina): string | undefined =>
   b.base?.vistas.find((v) => v.tipo === 'calendario' && v.propiedadFecha)?.propiedadFecha ?? b.base?.propiedades.find((p) => p.tipo === 'fecha')?.clave;
 
 export default function Calendario({ esp }: { esp: string }) {
-  const mes = useMes();
+  const mes = useMes(new Date(), `global:${esp}`);
   const toast = useToast();
   const ps = useLiveQuery(() => db.paginas.where('espacioId').equals(esp).toArray(), [esp]);
   const espacio = useLiveQuery(() => db.espacios.get(esp), [esp]);
@@ -74,6 +74,7 @@ export default function Calendario({ esp }: { esp: string }) {
           ))}
         </div>
         {ps === undefined ? <div className="h-96 animate-pulse rounded-md bg-surface" />
+          : mes.modo === 'semana' ? <SemanaGrid mes={mes} eventos={eventos} onAbrir={abrir} onMover={mover} onCrear={crear} onDia={dia} />
           : estrecho ? <AgendaMes mes={mes} eventos={eventos} onAbrir={abrir} onDia={dia} />
           : <MesGrid mes={mes} eventos={eventos} onAbrir={abrir} onMover={mover} onCrear={crear} onDia={dia} />}
         <p className="mt-3 text-xs text-text-muted">Pulsa un número para abrir la nota de ese día · «+» crea un evento · arrastra para cambiar la fecha.</p>

@@ -18,6 +18,8 @@ export interface Vista {
   id: string; nombre: string; tipo: TipoVista;
   filtros: Filtro[]; orden: Orden[];
   agruparPor?: string; propiedadFecha?: string; visibles?: string[];
+  resumenes?: Record<string, TipoResumen>;
+  plegados?: string[]; // grupos plegados en la tabla
 }
 export interface DefBase { propiedades: DefProp[]; vistas: Vista[]; plantilla?: ID }
 
@@ -267,3 +269,47 @@ export const OPS: Record<string, { op: Op; label: string; sinValor?: boolean }[]
   casilla: [{ op: 'es', label: 'es' }],
   url: [{ op: 'contiene', label: 'contiene' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
 };
+
+/* ---------------- resúmenes por columna ---------------- */
+export type TipoResumen = 'recuento' | 'rellenos' | 'vacios' | 'unicos' | 'suma' | 'media' | 'min' | 'max' | 'marcadas' | 'porcentaje';
+export const NOMBRE_RESUMEN: Record<TipoResumen, string> = {
+  recuento: 'Recuento', rellenos: 'Con valor', vacios: 'Vacíos', unicos: 'Valores distintos', suma: 'Suma', media: 'Media',
+  min: 'Mínimo', max: 'Máximo', marcadas: 'Marcadas', porcentaje: '% marcadas',
+};
+export function resumenesPara(tipo: TipoProp | 'titulo'): TipoResumen[] {
+  switch (tipo) {
+    case 'titulo': return ['recuento'];
+    case 'numero': return ['suma', 'media', 'min', 'max', 'rellenos', 'vacios'];
+    case 'casilla': return ['marcadas', 'porcentaje'];
+    case 'fecha': return ['min', 'max', 'rellenos', 'vacios'];
+    default: return ['rellenos', 'vacios', 'unicos'];
+  }
+}
+
+const fmt = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 });
+
+/** Valor del resumen ya formateado para mostrar. */
+export function resumir(def: DefProp | undefined, clave: string, tipo: TipoResumen, regs: Pagina[]): string {
+  const vals = regs.map((r) => valor(r, clave));
+  const llenos = vals.filter((v) => !vacio(v));
+  switch (tipo) {
+    case 'recuento': return fmt(regs.length);
+    case 'rellenos': return fmt(llenos.length);
+    case 'vacios': return fmt(regs.length - llenos.length);
+    case 'unicos': return fmt(new Set(llenos.flatMap((v) => (Array.isArray(v) ? v.map(String) : [String(v)]))).size);
+    case 'marcadas': return fmt(vals.filter((v) => v === true).length);
+    case 'porcentaje': return regs.length ? `${fmt((vals.filter((v) => v === true).length / regs.length) * 100)} %` : '—';
+  }
+  if (def?.tipo === 'fecha') {
+    const fs = llenos.map(String).sort();
+    if (!fs.length) return '—';
+    const f = tipo === 'min' ? fs[0] : fs[fs.length - 1];
+    return new Date(f + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  const ns = llenos.map(Number).filter(Number.isFinite);
+  if (!ns.length) return '—';
+  if (tipo === 'suma') return fmt(ns.reduce((a, b) => a + b, 0));
+  if (tipo === 'media') return fmt(ns.reduce((a, b) => a + b, 0) / ns.length);
+  if (tipo === 'min') return fmt(Math.min(...ns));
+  return fmt(Math.max(...ns));
+}

@@ -1,6 +1,6 @@
 // Contenido de ejemplo del primer espacio: enseña cómo se usa la app sin copiar textos de nadie.
 import type { ID } from './db';
-import { crearPagina } from './repo';
+import { crearPagina, guardarCuerpo } from './repo';
 import { fechaISO } from './text';
 import { anadirPropiedad, anadirVista, crearBase, crearRegistro, TITULO } from './bases';
 import { db } from './db';
@@ -57,7 +57,7 @@ La web se generará desde las páginas publicadas de este espacio.
   await crearRegistro(tareas.id, { [TITULO]: 'Diseñar la portada', estado: 'En curso', fecha: d(2), [horas]: 4 });
   await crearRegistro(tareas.id, { [TITULO]: 'Escribir «Sobre mí»', estado: 'Por hacer', fecha: d(5), [horas]: 2 });
   await crearRegistro(tareas.id, { [TITULO]: 'Publicar', estado: 'Por hacer', fecha: d(9) });
-  await db.paginas.update(web.id, { cuerpo: (await db.paginas.get(web.id))!.cuerpo.replace('## Pendiente', '## Tareas\n\n![[Tareas de la web]]\n\n## Pendiente') });
+  await guardarCuerpo(web.id, (await db.paginas.get(web.id))!.cuerpo.replace('## Pendiente', '## Tareas\n\n![[Tareas de la web]]\n\n## Pendiente')); // guardarCuerpo reindexa los enlaces
   await crearPagina({ espacioId, padreId: web.id, titulo: 'Ideas sueltas', icono: '💡', cuerpo: 'Una sección de proyectos, otra de apuntes y un modo oscuro. Volver a [[Web personal]]. #ideas' });
   await crearPagina({ espacioId, padreId: proy.id, titulo: 'Apuntes de Álgebra', icono: '📐', cuerpo: '## Espacios vectoriales\n\nUn conjunto con suma y producto por escalar que cumple los axiomas. #universidad\n\n```\nv + w = w + v\n```' });
   await crearPagina({ espacioId, titulo: 'Lecturas', icono: '📚', cuerpo: '- [ ] Terminar el libro que tengo empezado\n- [ ] Buscar algo sobre grafos\n\nRelacionado con Web personal, aunque no está enlazado.' });

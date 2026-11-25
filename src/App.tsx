@@ -6,7 +6,8 @@ import { useRuta } from './lib/router';
 import { useAutoSync } from './sync/auto';
 import PageScreen from './screens/PageScreen';
 import Calendario from './screens/Calendario';
-import { Ajustes, Diario, Espacios, Etiquetas, GrafoPendiente, Inicio, Papelera, Plantillas, PublicadaPendiente } from './screens/Screens';
+import Grafo from './screens/Grafo';
+import { Ajustes, Diario, Espacios, Etiquetas, Inicio, Papelera, Plantillas, PublicadaPendiente } from './screens/Screens';
 
 const DesignPage = lazy(() => import('./design/DesignPage'));
 
@@ -34,7 +35,7 @@ export default function App() {
     case 'etiquetas': pantalla = <Etiquetas esp={ruta.esp} tag={ruta.tag} />; break;
     case 'papelera': pantalla = <Papelera esp={ruta.esp} />; break;
     case 'ajustes': pantalla = <Ajustes esp={ruta.esp} />; break;
-    case 'grafo': pantalla = <GrafoPendiente esp={ruta.esp} />; break;
+    case 'grafo': pantalla = <Grafo esp={ruta.esp} />; break;
     case 'calendario': pantalla = <Calendario esp={ruta.esp} />; break;
     case 'publicada': pantalla = <PublicadaPendiente />; break;
     case 'design': pantalla = <Suspense fallback={null}><DesignPage /></Suspense>; break;

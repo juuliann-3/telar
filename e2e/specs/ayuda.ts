@@ -22,7 +22,9 @@ export async function nuevoEspacio(page: Page, nombre = 'Mis notas', ejemplos = 
 
 export async function abrirPagina(page: Page, titulo: string) {
   const arbol = page.getByRole('tree', { name: 'Páginas' });
-  if (!(await arbol.isVisible())) await page.getByRole('button', { name: 'Abrir barra lateral' }).click();
+  const abrirBarra = page.getByRole('button', { name: 'Abrir barra lateral' });
+  await expect(arbol.or(abrirBarra).first()).toBeVisible(); // esperar a que la pantalla esté dibujada
+  if (!(await arbol.isVisible())) await abrirBarra.click();
   // desplegar antepasados si hace falta
   for (let i = 0; i < 4 && !(await arbol.getByText(titulo, { exact: true }).isVisible()); i++) {
     const cerrados = arbol.getByRole('button', { name: 'Desplegar' });

@@ -89,3 +89,24 @@ describe('bases de datos', () => {
     expect(reg.cuerpo).toBe('## Notas de X');
   });
 });
+
+describe('resúmenes', () => {
+  it('suma, media, mín, máx, marcadas, fechas y distintos', async () => {
+    const base = await b.crearBase(esp, null, 'R');
+    const h = await b.anadirPropiedad(base.id, 'Horas', 'numero');
+    const c = await b.anadirPropiedad(base.id, 'Hecho', 'casilla');
+    await b.crearRegistro(base.id, { [h]: 2, [c]: true, fecha: '2026-12-05', estado: 'Hecho' });
+    await b.crearRegistro(base.id, { [h]: 3.5, fecha: '2026-11-30', estado: 'Hecho' });
+    await b.crearRegistro(base.id, { estado: 'En curso' });
+    const def = (await db.paginas.get(base.id))!.base!;
+    const regs = await b.registros(base.id);
+    const d = (k: string) => def.propiedades.find((p) => p.clave === k);
+    expect(b.resumir(d(h), h, 'suma', regs)).toBe('5,5');
+    expect(b.resumir(d(h), h, 'media', regs)).toBe('2,75');
+    expect(b.resumir(d(h), h, 'vacios', regs)).toBe('1');
+    expect(b.resumir(d(c), c, 'porcentaje', regs)).toBe('33,33 %');
+    expect(b.resumir(d('fecha'), 'fecha', 'min', regs)).toBe('30 nov 2026');
+    expect(b.resumir(d('estado'), 'estado', 'unicos', regs)).toBe('2');
+    expect(b.resumir(undefined, b.TITULO, 'recuento', regs)).toBe('3');
+  });
+});

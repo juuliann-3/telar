@@ -3,18 +3,18 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import * as PopoverP from '@radix-ui/react-popover';
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, FileStack, Filter, GripVertical, Layers, MoreHorizontal, Plus, Trash2, X, CalendarDays,
+  ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Eye, EyeOff, FileStack, Filter, GripVertical, Layers, MoreHorizontal, Plus, Trash2, X, CalendarDays,
 } from 'lucide-react';
 import { db, type Pagina } from '../../data/db';
 import {
   OPS, TITULO, NOMBRE_TIPO, NOMBRE_VISTA, agrupar, anadirPropiedad, anadirVista, borrarPropiedad, borrarVista, cambiarTipo, colorOpcion, consultar,
-  crearRegistro, editarVista, guardarDef, renombrarPropiedad, setValor, type DefProp, type Filtro, type TipoProp, type TipoVista, type Vista,
+  crearRegistro, editarVista, guardarDef, renombrarPropiedad, setValor, resumir, resumenesPara, NOMBRE_RESUMEN, type TipoResumen, type DefProp, type Filtro, type TipoProp, type TipoVista, type Vista,
 } from '../../data/bases';
 import { Button, IconButton, Pill } from '../../ui/base';
 import { ContextMenu, Menu, useToast } from '../../ui/overlays';
 import { EmptyState } from '../../ui/db';
 import { cn } from '../../ui/cn';
-import { AgendaMes, CabeceraMes, MesGrid, useMes } from '../../ui/MesGrid';
+import { AgendaMes, CabeceraMes, MesGrid, SemanaGrid, useMes } from '../../ui/MesGrid';
 import { fragmento } from '../../data/text';
 import { iconoTipo, iconoVista } from './iconos';
 import { Celda, ValorVista } from './Celda';
@@ -112,6 +112,13 @@ function OpcionesVista({ base, vista, props, plantillas }: { base: Pagina; vista
         <label className="flex flex-col gap-1 text-xs text-text-muted">Nombre de la vista
           <input className={cn(sel, 'text-text')} defaultValue={vista.nombre} key={vista.nombre} onBlur={(e) => e.target.value.trim() && editarVista(base.id, vista.id, { nombre: e.target.value.trim() })} />
         </label>
+        {vista.tipo === 'tabla' && (
+          <label className="flex flex-col gap-1 text-xs text-text-muted"><span className="flex items-center gap-1"><Layers className="size-3.5" /> Agrupar filas por</span>
+            <select className={cn(sel, 'text-text')} value={vista.agruparPor ?? ''} onChange={(e) => editarVista(base.id, vista.id, { agruparPor: e.target.value || undefined, plegados: [] })}>
+              <option value="">Sin agrupar</option>{props.filter((p) => ['seleccion', 'multiseleccion', 'casilla', 'texto'].includes(p.tipo)).map((p) => <option key={p.clave} value={p.clave}>{p.nombre}</option>)}
+            </select>
+          </label>
+        )}
         {vista.tipo === 'tablero' && (
           <label className="flex flex-col gap-1 text-xs text-text-muted"><span className="flex items-center gap-1"><Layers className="size-3.5" /> Columnas según</span>
             <select className={cn(sel, 'text-text')} value={vista.agruparPor ?? ''} onChange={(e) => editarVista(base.id, vista.id, { agruparPor: e.target.value || undefined })}>
@@ -191,8 +198,45 @@ function NuevaPropiedad({ base, onCreada }: { base: Pagina; onCreada?: (k: strin
 interface VP { base: Pagina; vista: Vista; props: DefProp[]; regs: Pagina[]; abrir: (id: string) => void; nuevo: (vals?: Record<string, unknown>) => void }
 const visiblesDe = (v: Vista, props: DefProp[]) => props.filter((p) => (v.visibles ?? props.map((x) => x.clave)).includes(p.clave));
 
+function CeldaResumen({ base, vista, def, clave, regs }: { base: Pagina; vista: Vista; def?: DefProp; clave: string; regs: Pagina[] }) {
+  // el título muestra el recuento salvo que se quite
+  const tipo = vista.resumenes?.[clave] ?? (clave === TITULO && !(vista.resumenes && TITULO in vista.resumenes) ? 'recuento' : undefined);
+  const opciones = resumenesPara(clave === TITULO ? 'titulo' : def?.tipo ?? 'texto');
+  const set = (t: TipoResumen | undefined) => { const r = { ...(vista.resumenes ?? {}) } as Record<string, TipoResumen>; if (t) r[clave] = t; else delete r[clave]; editarVista(base.id, vista.id, { resumenes: r }); };
+  return (
+    <Pop className="w-48" trigger={
+      <button className={cn('relative flex h-8 w-full items-center gap-1 px-2 text-xs', def?.tipo === 'numero' && 'justify-end', tipo ? 'text-text' : 'text-text-muted opacity-0 hover:opacity-100 focus:opacity-100 group-hover/pie:opacity-100')}
+        aria-label={tipo ? undefined : `Calcular resumen de ${def?.nombre ?? 'Título'}`}>
+        {tipo ? <><span className="text-text-muted">{NOMBRE_RESUMEN[tipo]}<span className="sr-only"> de {def?.nombre ?? 'Título'}:</span></span> <span className="font-medium tabular-nums">{resumir(def, clave, tipo, regs)}</span></> : 'Calcular'}
+      </button>
+    }>
+      <div className="flex flex-col">
+        {opciones.map((o) => <button key={o} onClick={() => set(o)} className={cn('h-7 rounded-sm px-2 text-left hover:bg-surface-hover', tipo === o && 'bg-surface-active')}>{NOMBRE_RESUMEN[o]}</button>)}
+        {tipo && <button onClick={() => set(undefined)} className="h-7 rounded-sm px-2 text-left text-text-muted hover:bg-surface-hover">Ninguno</button>}
+      </div>
+    </Pop>
+  );
+}
+
 function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
   const cols = visiblesDe(vista, props);
+  const propGrupo = props.find((p) => p.clave === vista.agruparPor);
+  const grupos = propGrupo ? agrupar(base.base!, propGrupo.clave, regs).filter((g) => g.registros.length || g.valor !== null) : [{ valor: null as string | null, registros: regs }];
+  const plegados = new Set(vista.plegados ?? []);
+  const alternar = (k: string) => editarVista(base.id, vista.id, { plegados: plegados.has(k) ? [...plegados].filter((x) => x !== k) : [...plegados, k] });
+  const fila = (r: Pagina) => (
+    <ContextMenu key={r.id} items={[{ label: 'Abrir', onSelect: () => abrir(r.id) }, { separator: true }, { label: 'Mover a la papelera', danger: true, icon: <Trash2 />, onSelect: () => import('../../data/repo').then((m) => m.aPapelera(r.id)) }]}>
+      <tr className="group border-b border-border hover:bg-surface/60">
+        <td className="max-w-80 border-r border-border p-0">
+          <button onClick={() => abrir(r.id)} className="flex min-h-8 w-full items-center gap-1.5 px-2 text-left font-medium hover:underline" aria-label={`Abrir ${r.titulo || 'Sin título'}`}>
+            {r.icono && <span>{r.icono}</span>}<span className={cn('truncate', !r.titulo && 'italic text-text-muted')}>{r.titulo || 'Sin título'}</span>
+          </button>
+        </td>
+        {cols.map((c) => <td key={c.clave} className="max-w-72 border-r border-border p-0"><Celda baseId={base.id} def={c} p={r} enTabla /></td>)}
+        <td />
+      </tr>
+    </ContextMenu>
+  );
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-max border-collapse text-sm">
@@ -203,24 +247,39 @@ function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
             <th scope="col" className="w-10 p-0"><NuevaPropiedad base={base} /></th>
           </tr>
         </thead>
-        <tbody>
-          {regs.map((r) => (
-            <ContextMenu key={r.id} items={[{ label: 'Abrir', onSelect: () => abrir(r.id) }, { separator: true }, { label: 'Mover a la papelera', danger: true, icon: <Trash2 />, onSelect: () => import('../../data/repo').then((m) => m.aPapelera(r.id)) }]}>
-              <tr className="group border-b border-border hover:bg-surface/60">
-                <td className="max-w-80 border-r border-border p-0">
-                  <button onClick={() => abrir(r.id)} className="flex min-h-8 w-full items-center gap-1.5 px-2 text-left font-medium hover:underline" aria-label={`Abrir ${r.titulo || 'Sin título'}`}>
-                    {r.icono && <span>{r.icono}</span>}<span className={cn('truncate', !r.titulo && 'italic text-text-muted')}>{r.titulo || 'Sin título'}</span>
-                  </button>
-                </td>
-                {cols.map((c) => <td key={c.clave} className="max-w-72 border-r border-border p-0"><Celda baseId={base.id} def={c} p={r} enTabla /></td>)}
-                <td />
-              </tr>
-            </ContextMenu>
-          ))}
-          <tr><td colSpan={cols.length + 2} className="p-0"><button onClick={() => nuevo()} className="flex h-8 w-full items-center gap-1.5 px-2 text-left text-text-muted hover:bg-surface-hover"><Plus className="size-3.5" /> Nueva fila</button></td></tr>
-        </tbody>
+        {grupos.map((g) => {
+          const k = g.valor ?? '__sin';
+          const plegado = propGrupo && plegados.has(k);
+          return (
+            <tbody key={k}>
+              {propGrupo && (
+                <tr className="border-b border-border bg-surface/60">
+                  <th scope="rowgroup" colSpan={cols.length + 2} className="p-0 text-left font-normal">
+                    <button onClick={() => alternar(k)} aria-expanded={!plegado} className="flex h-9 w-full items-center gap-2 px-2 hover:bg-surface-hover">
+                      <ChevronRight className={cn('size-4 text-text-muted transition-transform', !plegado && 'rotate-90')} />
+                      {g.valor === null ? <span className="text-text-muted">Sin {propGrupo.nombre.toLowerCase()}</span>
+                        : propGrupo.tipo === 'seleccion' || propGrupo.tipo === 'multiseleccion' ? <Pill color={colorOpcion(propGrupo, g.valor)}>{g.valor}</Pill>
+                        : propGrupo.tipo === 'casilla' ? <span>Marcadas</span> : <span>{g.valor}</span>}
+                      <span className="text-xs text-text-muted">{g.registros.length}</span>
+                    </button>
+                  </th>
+                </tr>
+              )}
+              {!plegado && g.registros.map(fila)}
+              {!plegado && (
+                <tr><td colSpan={cols.length + 2} className="p-0"><button onClick={() => nuevo(propGrupo && g.valor !== null ? { [propGrupo.clave]: propGrupo.tipo === 'multiseleccion' ? [g.valor] : propGrupo.tipo === 'casilla' ? true : g.valor } : {})} className="flex h-8 w-full items-center gap-1.5 px-2 text-left text-text-muted hover:bg-surface-hover"><Plus className="size-3.5" /> Nueva fila</button></td></tr>
+              )}
+            </tbody>
+          );
+        })}
+        <tfoot>
+          <tr className="group/pie border-t border-border">
+            <td className="border-r border-border p-0"><CeldaResumen base={base} vista={vista} clave={TITULO} regs={regs} /></td>
+            {cols.map((c) => <td key={c.clave} className="border-r border-border p-0"><CeldaResumen base={base} vista={vista} def={c} clave={c.clave} regs={regs} /></td>)}
+            <td />
+          </tr>
+        </tfoot>
       </table>
-      <p className="px-2 py-1.5 text-xs text-text-muted">{regs.length} registro{regs.length === 1 ? '' : 's'}</p>
     </div>
   );
 }
@@ -271,7 +330,7 @@ function Tablero({ base, vista, props, regs, abrir, nuevo }: VP) {
 }
 
 function Calendario({ vista, props, regs, abrir, nuevo, base }: VP) {
-  const mes = useMes();
+  const mes = useMes(new Date(), `vista:${vista.id}`);
   const prop = props.find((p) => p.clave === vista.propiedadFecha && p.tipo === 'fecha');
   const [estrecho, setEstrecho] = useState(() => innerWidth < 640);
   useEffect(() => { const f = () => setEstrecho(innerWidth < 640); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
@@ -282,7 +341,9 @@ function Calendario({ vista, props, regs, abrir, nuevo, base }: VP) {
   return (
     <div>
       <CabeceraMes mes={mes} />
-      {estrecho
+      {mes.modo === 'semana'
+        ? <SemanaGrid mes={mes} eventos={eventos} onAbrir={(e) => abrir(e.id)} onMover={(e, f) => setValor(e.id, prop.clave, f)} onCrear={(f) => nuevo({ [prop.clave]: f })} />
+        : estrecho
         ? <AgendaMes mes={mes} eventos={eventos} onAbrir={(e) => abrir(e.id)} />
         : <MesGrid mes={mes} eventos={eventos} onAbrir={(e) => abrir(e.id)} onMover={(e, f) => setValor(e.id, prop.clave, f)} onCrear={(f) => nuevo({ [prop.clave]: f })} />}
       {sinFecha.length > 0 && (

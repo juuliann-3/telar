@@ -88,3 +88,16 @@ describe('repo', () => {
     expect(a.id).toBe(b.id);
   });
 });
+
+describe('datos de ejemplo', () => {
+  it('los enlaces del ejemplo están indexados (incluida la base incrustada)', async () => {
+    const e = await r.crearEspacio('Ej', true);
+    const ps = await db.paginas.where('espacioId').equals(e.id).toArray();
+    const tareas = ps.find((p) => p.titulo === 'Tareas de la web')!;
+    expect((await r.backlinks(tareas)).map((b) => b.pagina.titulo)).toEqual(['Web personal']);
+    // el índice coincide con reindexar desde cero
+    const antes = (await db.enlaces.toArray()).length;
+    await r.reindexarEspacio(e.id);
+    expect((await db.enlaces.toArray()).length).toBe(antes);
+  });
+});

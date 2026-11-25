@@ -1,7 +1,7 @@
 // Pantallas pequeñas: S01, inicio, S18, S19, S22, S23, S24/S25 y las que aún son esqueleto (S08, S17, S21).
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, CalendarDays, Clock, Download, FilePlus2, FileStack, Hash, Inbox, LayoutGrid, Network, Plus, RotateCcw, Trash2, Monitor, Moon, Sun, Globe } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock, Download, FilePlus2, FileStack, Hash, Inbox, LayoutGrid, Network, Plus, RotateCcw, Trash2, Monitor, Moon, Sun } from 'lucide-react';
 import { db, type Pagina } from '../data/db';
 import { abrirDiaria, borrarDefinitivo, borrarEspacio, crearEspacio, crearPagina, exportarZip, reindexarEspacio, renombrarEspacio, restaurar, vaciarPapelera } from '../data/repo';
 import { Button, Input, Pill } from '../ui/base';
@@ -12,6 +12,7 @@ import { useEstado, type Tema } from '../lib/estado';
 import { href, ir } from '../lib/router';
 import Shell from '../shell/Shell';
 import { GitHubAjustes } from './GitHubAjustes';
+import { Importar } from './Importar';
 
 const Titulo = ({ children, sub }: { children: ReactNode; sub?: ReactNode }) => (
   <div className="mb-6"><h1 className="text-h1">{children}</h1>{sub && <p className="mt-1 text-sm text-text-muted">{sub}</p>}</div>
@@ -67,7 +68,7 @@ export function Espacios() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ejemplos} onChange={(e) => setEjemplos(e.target.checked)} className="size-4 accent-(--accent)" /> Incluir páginas de ejemplo</label>
         <Button variant="primary" loading={creando} icon={<Plus className="size-4" />}>Crear espacio</Button>
       </form>
-      <p className="mt-6 text-center text-xs text-text-muted">Tus notas se guardan en este navegador. ¿Ya usas la app en otro dispositivo? <a className="text-accent underline" href="#/ajustes">Conecta GitHub</a> y se bajarán solas.</p>
+      <p className="mt-6 text-center text-xs text-text-muted">Tus notas se guardan en este navegador. ¿Ya usas la app en otro dispositivo? <a className="text-accent underline" href="#/ajustes">Conecta GitHub</a> y se bajarán solas. ¿Vienes de Obsidian? <a className="text-accent underline" href="#/ajustes">Importa tu bóveda</a>.</p>
     </main>
   );
 }
@@ -248,10 +249,7 @@ export function Ajustes({ esp }: { esp?: string }) {
         </section>
       )}
       <GitHubAjustes />
-      <section className="border-t border-border py-6">
-        <h2 className="mb-1 flex items-center gap-2 font-medium"><Globe className="size-4" /> Importar</h2>
-        <p className="text-sm text-text-muted">Importar una bóveda de Obsidian o una exportación de Notion llegará más adelante (están en la lista de funciones «importantes»).</p>
-      </section>
+      <Importar />
       <p className="border-t border-border pt-6 text-xs text-text-muted"><a className="underline" href="#/design">Sistema de diseño</a> · <a className="underline" href="#/">Todos los espacios</a></p>
       {esp && (
         <Dialog open={borrar} onOpenChange={setBorrar} title="¿Borrar este espacio?" description="Se borran todas sus páginas de este navegador. Exporta antes si quieres una copia."
@@ -272,7 +270,6 @@ export function Pendiente({ esp, titulo, icono, texto, hito }: { esp: string; ti
     </Shell>
   );
 }
-export const GrafoPendiente = ({ esp }: { esp: string }) => <Pendiente esp={esp} titulo="Grafo" icono={<Network />} texto="Verás todas tus páginas como nodos unidos por sus enlaces." hito="hito 6 (funciones importantes)" />;
 export const PublicadaPendiente = () => (
   <main className="flex min-h-dvh items-center justify-center p-6"><EmptyState icon={<LayoutGrid />} title="Página publicada" text="Las páginas públicas se servirán desde tu repositorio notas-publicadas cuando se active la publicación." /></main>
 );

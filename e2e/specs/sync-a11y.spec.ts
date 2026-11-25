@@ -71,8 +71,7 @@ test.describe('Sincronización y publicación (GitHub simulado)', () => {
 test.describe('Sin conexión (service worker)', () => {
   test('OFF-E1 la app arranca sin red tras recargar y se puede editar (BUG-003)', async ({ page, context }) => {
     await nuevoEspacio(page);
-    await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active?.state; });
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller || location.reload() === undefined, null, { timeout: 15_000 }).catch(() => {});
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await page.reload();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15_000 });
     await context.setOffline(true);
