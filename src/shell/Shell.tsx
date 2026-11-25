@@ -43,6 +43,13 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
     return () => { vivo = false; };
   }, [esp]);
 
+  // si la ventana se estrecha con la barra abierta, se cierra (pasa a ser un cajón)
+  useEffect(() => {
+    const f = () => { if (innerWidth < 900 && useEstado.getState().barraAbierta) useEstado.getState().alternarBarra(); };
+    addEventListener('resize', f);
+    return () => removeEventListener('resize', f);
+  }, []);
+
   // atajos globales
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,7 +75,9 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
   }
 
   const vivas = (paginas ?? []).filter((p) => !p.enPapeleraEn);
-  const arbol = vivas.filter((p) => !p.esPlantilla && !p.fechaDiaria);
+  const idsBase = new Set(vivas.filter((p) => p.base).map((p) => p.id));
+  // los registros de una base no se listan en el árbol (se ven dentro de la base)
+  const arbol = vivas.filter((p) => !p.esPlantilla && !p.fechaDiaria && !(p.padreId && idsBase.has(p.padreId)));
   const favoritas = vivas.filter((p) => p.favorita);
   const actualId = ruta.s === 'pagina' ? ruta.id : undefined;
   const actualPag = vivas.find((p) => p.id === actualId);

@@ -1,0 +1,407 @@
+// S11-S14, S16: vista de una base de datos (tabla, tablero, calendario, lista, galería), filtros, orden y esquema.
+import { useEffect, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import * as PopoverP from '@radix-ui/react-popover';
+import {
+  ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, FileStack, Filter, GripVertical, Layers, MoreHorizontal, Plus, Trash2, X, CalendarDays,
+} from 'lucide-react';
+import { db, type Pagina } from '../../data/db';
+import {
+  OPS, TITULO, NOMBRE_TIPO, NOMBRE_VISTA, agrupar, anadirPropiedad, anadirVista, borrarPropiedad, borrarVista, cambiarTipo, colorOpcion, consultar,
+  crearRegistro, editarVista, guardarDef, renombrarPropiedad, setValor, type DefProp, type Filtro, type TipoProp, type TipoVista, type Vista,
+} from '../../data/bases';
+import { Button, IconButton, Pill } from '../../ui/base';
+import { ContextMenu, Menu, useToast } from '../../ui/overlays';
+import { EmptyState } from '../../ui/db';
+import { cn } from '../../ui/cn';
+import { AgendaMes, CabeceraMes, MesGrid, useMes } from '../../ui/MesGrid';
+import { fragmento } from '../../data/text';
+import { iconoTipo, iconoVista } from './iconos';
+import { Celda, ValorVista } from './Celda';
+import { RegistroPanel } from './Registro';
+
+const Pop = ({ trigger, children, align = 'start', className }: { trigger: ReactNode; children: ReactNode; align?: 'start' | 'end'; className?: string }) => (
+  <PopoverP.Root>
+    <PopoverP.Trigger asChild>{trigger}</PopoverP.Trigger>
+    <PopoverP.Portal><PopoverP.Content align={align} sideOffset={4} className={cn('anim-pop z-50 rounded-lg border border-border bg-bg p-2 text-sm shadow-pop', className)}>{children}</PopoverP.Content></PopoverP.Portal>
+  </PopoverP.Root>
+);
+const sel = 'h-8 rounded-sm border border-border-input bg-bg px-2 text-sm';
+
+/* ---------------- barra de herramientas ---------------- */
+function Filtros({ base, vista, props }: { base: Pagina; vista: Vista; props: DefProp[] }) {
+  const todas: { clave: string; nombre: string; tipo: TipoProp }[] = [{ clave: TITULO, nombre: 'Título', tipo: 'texto' }, ...props];
+  const set = (filtros: Filtro[]) => editarVista(base.id, vista.id, { filtros });
+  return (
+    <Pop className="w-[min(460px,92vw)]" trigger={
+      <Button size="sm" variant={vista.filtros.length ? 'secondary' : 'ghost'} icon={<Filter className="size-3.5" />} className={vista.filtros.length ? 'border-accent bg-accent-soft text-accent' : ''}>
+        Filtrar{vista.filtros.length ? ` (${vista.filtros.length})` : ''}
+      </Button>
+    }>
+      <div className="flex flex-col gap-2">
+        {!vista.filtros.length && <p className="px-1 text-text-muted">Sin filtros: se ven todos los registros.</p>}
+        {vista.filtros.map((f, i) => {
+          const def = todas.find((p) => p.clave === f.clave);
+          const ops = OPS[def?.tipo ?? 'texto'];
+          const op = ops.find((o) => o.op === f.op);
+          const upd = (c: Partial<Filtro>) => set(vista.filtros.map((x, j) => (j === i ? { ...x, ...c } : x)));
+          const propDef = props.find((p) => p.clave === f.clave);
+          return (
+            <div key={i} className="flex flex-wrap items-center gap-1">
+              <select aria-label="Propiedad" className={sel} value={f.clave} onChange={(e) => { const t = todas.find((p) => p.clave === e.target.value)!; upd({ clave: t.clave, op: OPS[t.tipo][0].op, valor: undefined }); }}>
+                {todas.map((p) => <option key={p.clave} value={p.clave}>{p.nombre}</option>)}
+              </select>
+              <select aria-label="Condición" className={sel} value={f.op} onChange={(e) => upd({ op: e.target.value as Filtro['op'] })}>
+                {ops.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}
+              </select>
+              {!op?.sinValor && (
+                def?.tipo === 'seleccion' || def?.tipo === 'multiseleccion' ? (
+                  <select aria-label="Valor" className={sel} value={String(f.valor ?? '')} onChange={(e) => upd({ valor: e.target.value })}>
+                    <option value="">—</option>{(propDef?.opciones ?? []).map((o) => <option key={o.valor}>{o.valor}</option>)}
+                  </select>
+                ) : def?.tipo === 'casilla' ? (
+                  <select aria-label="Valor" className={sel} value={f.valor ? '1' : ''} onChange={(e) => upd({ valor: !!e.target.value })}><option value="1">marcada</option><option value="">sin marcar</option></select>
+                ) : (
+                  <input aria-label="Valor" type={def?.tipo === 'fecha' ? 'date' : def?.tipo === 'numero' ? 'number' : 'text'} className={cn(sel, 'w-36')} defaultValue={String(f.valor ?? '')}
+                    onBlur={(e) => upd({ valor: def?.tipo === 'numero' ? Number(e.target.value) : e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+                )
+              )}
+              <IconButton size="sm" label="Quitar filtro" onClick={() => set(vista.filtros.filter((_, j) => j !== i))}><X /></IconButton>
+            </div>
+          );
+        })}
+        <div className="flex gap-2">
+          <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={() => set([...vista.filtros, { clave: props[0]?.clave ?? TITULO, op: OPS[props[0]?.tipo ?? 'texto'][0].op }])}>Añadir filtro</Button>
+          {vista.filtros.length > 0 && <Button size="sm" variant="ghost" onClick={() => set([])}>Quitar todos</Button>}
+        </div>
+      </div>
+    </Pop>
+  );
+}
+
+function Ordenar({ base, vista, props }: { base: Pagina; vista: Vista; props: DefProp[] }) {
+  const todas = [{ clave: TITULO, nombre: 'Título' }, ...props];
+  const set = (orden: Vista['orden']) => editarVista(base.id, vista.id, { orden });
+  return (
+    <Pop className="w-[min(380px,92vw)]" trigger={<Button size="sm" variant="ghost" icon={<ArrowUpDown className="size-3.5" />}>Ordenar{vista.orden.length ? ` (${vista.orden.length})` : ''}</Button>}>
+      <div className="flex flex-col gap-2">
+        {!vista.orden.length && <p className="px-1 text-text-muted">En el orden en que se crearon.</p>}
+        {vista.orden.map((o, i) => (
+          <div key={i} className="flex items-center gap-1">
+            <select aria-label="Propiedad" className={cn(sel, 'flex-1')} value={o.clave} onChange={(e) => set(vista.orden.map((x, j) => (j === i ? { ...x, clave: e.target.value } : x)))}>
+              {todas.map((p) => <option key={p.clave} value={p.clave}>{p.nombre}</option>)}
+            </select>
+            <select aria-label="Dirección" className={sel} value={o.dir} onChange={(e) => set(vista.orden.map((x, j) => (j === i ? { ...x, dir: e.target.value as 'asc' | 'desc' } : x)))}>
+              <option value="asc">Ascendente</option><option value="desc">Descendente</option>
+            </select>
+            <IconButton size="sm" label="Quitar orden" onClick={() => set(vista.orden.filter((_, j) => j !== i))}><X /></IconButton>
+          </div>
+        ))}
+        <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={() => set([...vista.orden, { clave: TITULO, dir: 'asc' }])}>Añadir orden</Button>
+      </div>
+    </Pop>
+  );
+}
+
+function OpcionesVista({ base, vista, props, plantillas }: { base: Pagina; vista: Vista; props: DefProp[]; plantillas: Pagina[] }) {
+  const visibles = vista.visibles ?? props.map((p) => p.clave);
+  const alternar = (k: string) => editarVista(base.id, vista.id, { visibles: visibles.includes(k) ? visibles.filter((x) => x !== k) : [...visibles, k] });
+  return (
+    <Pop align="end" className="w-64" trigger={<IconButton label="Opciones de la vista"><MoreHorizontal /></IconButton>}>
+      <div className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-xs text-text-muted">Nombre de la vista
+          <input className={cn(sel, 'text-text')} defaultValue={vista.nombre} key={vista.nombre} onBlur={(e) => e.target.value.trim() && editarVista(base.id, vista.id, { nombre: e.target.value.trim() })} />
+        </label>
+        {vista.tipo === 'tablero' && (
+          <label className="flex flex-col gap-1 text-xs text-text-muted"><span className="flex items-center gap-1"><Layers className="size-3.5" /> Columnas según</span>
+            <select className={cn(sel, 'text-text')} value={vista.agruparPor ?? ''} onChange={(e) => editarVista(base.id, vista.id, { agruparPor: e.target.value || undefined })}>
+              <option value="">—</option>{props.filter((p) => p.tipo === 'seleccion').map((p) => <option key={p.clave} value={p.clave}>{p.nombre}</option>)}
+            </select>
+          </label>
+        )}
+        {vista.tipo === 'calendario' && (
+          <label className="flex flex-col gap-1 text-xs text-text-muted"><span className="flex items-center gap-1"><CalendarDays className="size-3.5" /> Fecha que se usa</span>
+            <select className={cn(sel, 'text-text')} value={vista.propiedadFecha ?? ''} onChange={(e) => editarVista(base.id, vista.id, { propiedadFecha: e.target.value || undefined })}>
+              <option value="">—</option>{props.filter((p) => p.tipo === 'fecha').map((p) => <option key={p.clave} value={p.clave}>{p.nombre}</option>)}
+            </select>
+          </label>
+        )}
+        <div>
+          <p className="mb-1 text-xs text-text-muted">Propiedades visibles</p>
+          {props.map((p) => (
+            <button key={p.clave} onClick={() => alternar(p.clave)} className="flex h-7 w-full items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-hover [&_svg]:size-4">
+              {visibles.includes(p.clave) ? <Eye /> : <EyeOff className="text-text-muted" />}<span className={cn('flex-1 truncate', !visibles.includes(p.clave) && 'text-text-muted')}>{p.nombre}</span>
+            </button>
+          ))}
+        </div>
+        <label className="flex flex-col gap-1 text-xs text-text-muted"><span className="flex items-center gap-1"><FileStack className="size-3.5" /> Plantilla para registros nuevos</span>
+          <select className={cn(sel, 'text-text')} value={base.base?.plantilla ?? ''} onChange={(e) => guardarDef(base.id, (d) => ({ ...d, plantilla: e.target.value || undefined }))}>
+            <option value="">Ninguna</option>{plantillas.map((t) => <option key={t.id} value={t.id}>{t.titulo}</option>)}
+          </select>
+        </label>
+        {(base.base?.vistas.length ?? 0) > 1 && <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 className="size-3.5" />} onClick={() => borrarVista(base.id, vista.id)}>Borrar esta vista</Button>}
+      </div>
+    </Pop>
+  );
+}
+
+/* ---------------- cabecera de columna (S16) ---------------- */
+function CabeceraColumna({ base, def }: { base: Pagina; def: DefProp }) {
+  const [nombre, setNombre] = useState(def.nombre);
+  useEffect(() => setNombre(def.nombre), [def.nombre]);
+  const vista = base.base!.vistas[0];
+  return (
+    <Pop className="w-60" trigger={
+      <button className="flex h-8 w-full items-center gap-1.5 px-2 text-left font-normal text-text-muted hover:bg-surface-hover [&_svg]:size-3.5" aria-label={`Columna ${def.nombre}: opciones`}>
+        {iconoTipo[def.tipo]}<span className="truncate">{def.nombre}</span>
+      </button>
+    }>
+      <div className="flex flex-col gap-1">
+        <input aria-label="Nombre de la propiedad" className={sel} value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => renombrarPropiedad(base.id, def.clave, nombre)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+        <p className="mt-1 px-1 text-xs text-text-muted">Tipo</p>
+        {(Object.keys(NOMBRE_TIPO) as TipoProp[]).map((t) => (
+          <button key={t} onClick={() => t !== def.tipo && cambiarTipo(base.id, def.clave, t)} className={cn('flex h-7 items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-hover [&_svg]:size-4', t === def.tipo && 'bg-surface-active')}>
+            {iconoTipo[t]}{NOMBRE_TIPO[t]}
+          </button>
+        ))}
+        <hr className="my-1 border-border" />
+        <button className="flex h-7 items-center gap-2 rounded-sm px-1 hover:bg-surface-hover [&_svg]:size-4" onClick={() => editarVista(base.id, vista.id, { orden: [{ clave: def.clave, dir: 'asc' }] })}><ArrowUp />Ordenar ascendente</button>
+        <button className="flex h-7 items-center gap-2 rounded-sm px-1 hover:bg-surface-hover [&_svg]:size-4" onClick={() => editarVista(base.id, vista.id, { orden: [{ clave: def.clave, dir: 'desc' }] })}><ArrowDown />Ordenar descendente</button>
+        <button className="flex h-7 items-center gap-2 rounded-sm px-1 text-danger hover:bg-surface-hover [&_svg]:size-4" onClick={() => { if (confirm(`¿Borrar la propiedad «${def.nombre}» y sus valores en todos los registros?`)) borrarPropiedad(base.id, def.clave); }}><Trash2 />Borrar propiedad</button>
+      </div>
+    </Pop>
+  );
+}
+
+function NuevaPropiedad({ base, onCreada }: { base: Pagina; onCreada?: (k: string) => void }) {
+  const [nombre, setNombre] = useState('');
+  return (
+    <Pop align="end" className="w-60" trigger={<IconButton label="Añadir propiedad"><Plus /></IconButton>}>
+      <input autoFocus aria-label="Nombre de la nueva propiedad" placeholder="Nombre" className={cn(sel, 'mb-2 w-full')} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+      <p className="mb-1 px-1 text-xs text-text-muted">Elige el tipo para crearla</p>
+      {(Object.keys(NOMBRE_TIPO) as TipoProp[]).map((t) => (
+        <button key={t} onClick={async () => { const k = await anadirPropiedad(base.id, nombre || NOMBRE_TIPO[t], t); setNombre(''); onCreada?.(k); }}
+          className="flex h-7 w-full items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-hover [&_svg]:size-4">{iconoTipo[t]}{NOMBRE_TIPO[t]}</button>
+      ))}
+    </Pop>
+  );
+}
+
+/* ---------------- vistas ---------------- */
+interface VP { base: Pagina; vista: Vista; props: DefProp[]; regs: Pagina[]; abrir: (id: string) => void; nuevo: (vals?: Record<string, unknown>) => void }
+const visiblesDe = (v: Vista, props: DefProp[]) => props.filter((p) => (v.visibles ?? props.map((x) => x.clave)).includes(p.clave));
+
+function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
+  const cols = visiblesDe(vista, props);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-max border-collapse text-sm">
+        <thead>
+          <tr className="border-y border-border">
+            <th scope="col" className="min-w-56 border-r border-border p-0 text-left font-normal"><span className="flex h-8 items-center gap-1.5 px-2 text-text-muted"><span className="text-xs font-semibold">Aa</span> Título</span></th>
+            {cols.map((c) => <th scope="col" key={c.clave} className="min-w-36 border-r border-border p-0 text-left"><CabeceraColumna base={base} def={c} /></th>)}
+            <th scope="col" className="w-10 p-0"><NuevaPropiedad base={base} /></th>
+          </tr>
+        </thead>
+        <tbody>
+          {regs.map((r) => (
+            <ContextMenu key={r.id} items={[{ label: 'Abrir', onSelect: () => abrir(r.id) }, { separator: true }, { label: 'Mover a la papelera', danger: true, icon: <Trash2 />, onSelect: () => import('../../data/repo').then((m) => m.aPapelera(r.id)) }]}>
+              <tr className="group border-b border-border hover:bg-surface/60">
+                <td className="max-w-80 border-r border-border p-0">
+                  <button onClick={() => abrir(r.id)} className="flex min-h-8 w-full items-center gap-1.5 px-2 text-left font-medium hover:underline" aria-label={`Abrir ${r.titulo || 'Sin título'}`}>
+                    {r.icono && <span>{r.icono}</span>}<span className={cn('truncate', !r.titulo && 'italic text-text-muted')}>{r.titulo || 'Sin título'}</span>
+                  </button>
+                </td>
+                {cols.map((c) => <td key={c.clave} className="max-w-72 border-r border-border p-0"><Celda baseId={base.id} def={c} p={r} enTabla /></td>)}
+                <td />
+              </tr>
+            </ContextMenu>
+          ))}
+          <tr><td colSpan={cols.length + 2} className="p-0"><button onClick={() => nuevo()} className="flex h-8 w-full items-center gap-1.5 px-2 text-left text-text-muted hover:bg-surface-hover"><Plus className="size-3.5" /> Nueva fila</button></td></tr>
+        </tbody>
+      </table>
+      <p className="px-2 py-1.5 text-xs text-text-muted">{regs.length} registro{regs.length === 1 ? '' : 's'}</p>
+    </div>
+  );
+}
+
+function Tarjeta({ base, r, cols, abrir, draggable, onDragStart, onDragEnd, arrastrando }: { base: Pagina; r: Pagina; cols: DefProp[]; abrir: (id: string) => void; draggable?: boolean; onDragStart?: () => void; onDragEnd?: () => void; arrastrando?: boolean }) {
+  void base;
+  const con = cols.filter((c) => r.propiedades[c.clave] !== undefined && c.tipo !== 'texto');
+  return (
+    <button draggable={draggable} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.titulo); onDragStart?.(); }} onDragEnd={onDragEnd}
+      onClick={() => abrir(r.id)} className={cn('group relative flex w-full flex-col items-start gap-1.5 rounded-md bg-bg p-2.5 text-left text-sm shadow-card hover:bg-surface', draggable && 'cursor-grab', arrastrando && 'opacity-40')}>
+      <span className="flex w-full items-start gap-1">
+        {draggable && <GripVertical className="absolute right-1.5 top-2.5 size-3.5 text-text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
+        <span className={cn('min-w-0 flex-1 break-words font-medium', !r.titulo && 'italic text-text-muted')}>{r.icono} {r.titulo || 'Sin título'}</span>
+      </span>
+      {con.length > 0 && <span className="flex flex-wrap gap-1 text-xs">{con.map((c) => <ValorVista key={c.clave} def={c} v={r.propiedades[c.clave]} />)}</span>}
+    </button>
+  );
+}
+
+function Tablero({ base, vista, props, regs, abrir, nuevo }: VP) {
+  const [arr, setArr] = useState<string | null>(null);
+  const [sobre, setSobre] = useState<string | null>(null);
+  const prop = props.find((p) => p.clave === vista.agruparPor && p.tipo === 'seleccion');
+  if (!prop) {
+    return <EmptyState icon={<Layers />} title="Elige cómo agrupar" text="El tablero necesita una propiedad de tipo Selección para hacer columnas. Créala o elígela en las opciones de la vista (⋯)." />;
+  }
+  const grupos = agrupar(base.base!, prop.clave, regs);
+  const cols = visiblesDe(vista, props).filter((c) => c.clave !== prop.clave);
+  return (
+    <div className="flex gap-3 overflow-x-auto pb-3">
+      {grupos.map((g) => {
+        const k = g.valor ?? '__sin';
+        if (g.valor === null && !g.registros.length) return null;
+        return (
+          <section key={k} aria-label={`Columna ${g.valor ?? 'Sin valor'}`}
+            onDragOver={(e) => { if (arr) { e.preventDefault(); setSobre(k); } }} onDragLeave={() => setSobre((s) => (s === k ? null : s))}
+            onDrop={(e) => { e.preventDefault(); if (arr) setValor(arr, prop.clave, g.valor ?? undefined); setArr(null); setSobre(null); }}
+            className={cn('flex w-[min(272px,80vw)] shrink-0 flex-col gap-2 rounded-md bg-surface p-2', sobre === k && 'outline-2 outline-accent bg-accent-soft')}>
+            <h3 className="flex items-center gap-2 px-1">{g.valor ? <Pill color={colorOpcion(prop, g.valor)}>{g.valor}</Pill> : <span className="text-xs text-text-muted">Sin {prop.nombre.toLowerCase()}</span>}<span className="text-xs text-text-muted">{g.registros.length}</span></h3>
+            {g.registros.map((r) => <Tarjeta key={r.id} base={base} r={r} cols={cols} abrir={abrir} draggable onDragStart={() => setArr(r.id)} onDragEnd={() => { setArr(null); setSobre(null); }} arrastrando={arr === r.id} />)}
+            {!g.registros.length && <p className="px-1 py-4 text-center text-xs text-text-muted">Suelta aquí una tarjeta</p>}
+            <button onClick={() => nuevo(g.valor ? { [prop.clave]: g.valor } : {})} className="flex h-7 items-center gap-1 rounded-sm px-1 text-left text-sm text-text-muted hover:bg-surface-hover"><Plus className="size-3.5" /> Nueva</button>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Calendario({ vista, props, regs, abrir, nuevo, base }: VP) {
+  const mes = useMes();
+  const prop = props.find((p) => p.clave === vista.propiedadFecha && p.tipo === 'fecha');
+  const [estrecho, setEstrecho] = useState(() => innerWidth < 640);
+  useEffect(() => { const f = () => setEstrecho(innerWidth < 640); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  if (!prop) return <EmptyState icon={<CalendarDays />} title="Elige una fecha" text="El calendario necesita una propiedad de tipo Fecha. Créala o elígela en las opciones de la vista (⋯)." />;
+  void base;
+  const eventos = regs.filter((r) => typeof r.propiedades[prop.clave] === 'string').map((r) => ({ id: r.id, fecha: String(r.propiedades[prop.clave]).slice(0, 10), titulo: r.titulo, icono: r.icono }));
+  const sinFecha = regs.filter((r) => typeof r.propiedades[prop.clave] !== 'string');
+  return (
+    <div>
+      <CabeceraMes mes={mes} />
+      {estrecho
+        ? <AgendaMes mes={mes} eventos={eventos} onAbrir={(e) => abrir(e.id)} />
+        : <MesGrid mes={mes} eventos={eventos} onAbrir={(e) => abrir(e.id)} onMover={(e, f) => setValor(e.id, prop.clave, f)} onCrear={(f) => nuevo({ [prop.clave]: f })} />}
+      {sinFecha.length > 0 && (
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer text-text-muted">Sin fecha ({sinFecha.length})</summary>
+          <ul className="mt-1 flex flex-wrap gap-1">{sinFecha.map((r) => <li key={r.id}><button onClick={() => abrir(r.id)} className="rounded-sm border border-border px-2 py-0.5 hover:bg-surface">{r.titulo || 'Sin título'}</button></li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Lista({ vista, props, regs, abrir, nuevo }: VP) {
+  const cols = visiblesDe(vista, props);
+  return (
+    <ul>
+      {regs.map((r) => (
+        <li key={r.id} className="border-b border-border">
+          <button onClick={() => abrir(r.id)} className="flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 text-left text-sm hover:bg-surface">
+            <span className={cn('min-w-0 flex-1 font-medium', !r.titulo && 'italic text-text-muted')}>{r.icono} {r.titulo || 'Sin título'}</span>
+            {cols.filter((c) => r.propiedades[c.clave] !== undefined).map((c) => <span key={c.clave} className="text-xs"><ValorVista def={c} v={r.propiedades[c.clave]} /></span>)}
+          </button>
+        </li>
+      ))}
+      <li><button onClick={() => nuevo()} className="flex h-9 w-full items-center gap-1.5 px-2 text-left text-sm text-text-muted hover:bg-surface-hover"><Plus className="size-3.5" /> Nuevo</button></li>
+    </ul>
+  );
+}
+
+function Galeria({ vista, props, regs, abrir, nuevo }: VP) {
+  const cols = visiblesDe(vista, props);
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {regs.map((r) => (
+        <button key={r.id} onClick={() => abrir(r.id)} className="flex flex-col overflow-hidden rounded-md text-left shadow-card hover:bg-surface">
+          <span className="h-28 overflow-hidden whitespace-pre-line bg-surface p-3 text-xs text-text-muted" aria-hidden>{r.cuerpo ? fragmento(r.cuerpo, '', 140) : ' '}</span>
+          <span className="flex flex-col gap-1.5 p-2.5 text-sm">
+            <span className={cn('font-medium', !r.titulo && 'italic text-text-muted')}>{r.icono} {r.titulo || 'Sin título'}</span>
+            {cols.filter((c) => r.propiedades[c.clave] !== undefined).length > 0 && <span className="flex flex-wrap gap-1 text-xs">{cols.filter((c) => r.propiedades[c.clave] !== undefined).map((c) => <ValorVista key={c.clave} def={c} v={r.propiedades[c.clave]} />)}</span>}
+          </span>
+        </button>
+      ))}
+      <button onClick={() => nuevo()} className="flex min-h-40 items-center justify-center gap-1.5 rounded-md border border-dashed border-border-input text-sm text-text-muted hover:bg-surface"><Plus className="size-4" /> Nuevo</button>
+    </div>
+  );
+}
+
+/* ---------------- contenedor ---------------- */
+export default function BaseView({ baseId, embebida }: { baseId: string; embebida?: boolean }) {
+  const base = useLiveQuery(() => db.paginas.get(baseId).then((p) => p ?? null), [baseId]);
+  const regs = useLiveQuery(async () => {
+    const b = await db.paginas.get(baseId);
+    if (!b) return [];
+    return (await db.paginas.where('espacioId').equals(b.espacioId).toArray()).filter((p) => p.padreId === baseId && !p.enPapeleraEn);
+  }, [baseId]);
+  const plantillas = useLiveQuery(async () => (base ? (await db.paginas.where('[espacioId+esPlantilla]').equals([base.espacioId, 1]).toArray()).filter((t) => !t.enPapeleraEn) : []), [base?.espacioId]) ?? [];
+  const [vistaId, setVistaId] = useState<string | null>(null);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const toast = useToast();
+
+  if (base === undefined || regs === undefined) return <div className="h-40 animate-pulse rounded-md bg-surface" aria-label="Cargando base de datos" />;
+  if (base === null || !base.base) return <p className="rounded-md border border-dashed border-border-input p-3 text-sm text-text-muted">Esta base de datos ya no existe.</p>;
+
+  const def = base.base;
+  const vista = def.vistas.find((v) => v.id === vistaId) ?? def.vistas[0];
+  const filas = consultar(def, vista, regs);
+  const nuevo = async (vals: Record<string, unknown> = {}) => {
+    // los registros nuevos cumplen los filtros "es" de la vista, para que no desaparezcan nada más crearlos
+    const extra = Object.fromEntries(vista.filtros.filter((f) => f.op === 'es' && f.clave !== '__titulo' && f.valor !== undefined).map((f) => [f.clave, f.valor]));
+    const r = await crearRegistro(base.id, { ...extra, ...vals });
+    setAbierto(r.id);
+  };
+  const props: VP = { base, vista, props: def.propiedades, regs: filas, abrir: setAbierto, nuevo };
+
+  return (
+    <div className={cn('base-view', embebida && 'my-2')} contentEditable={false} onKeyDown={(e) => embebida && e.stopPropagation()}>
+      {embebida && (
+        <a href={`#/w/${base.espacioId}/p/${base.id}`} className="mb-1 inline-flex items-center gap-1.5 text-base font-semibold">{base.icono} {base.titulo || 'Sin título'}</a>
+      )}
+      <div className="flex flex-wrap items-center gap-1 border-b border-border">
+        <div role="tablist" aria-label="Vistas" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+          {def.vistas.map((v) => (
+            <button key={v.id} role="tab" aria-selected={v.id === vista.id} onClick={() => setVistaId(v.id)}
+              className={cn('-mb-px flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm [&_svg]:size-4', v.id === vista.id ? 'border-text font-medium text-text' : 'border-transparent text-text-muted hover:text-text')}>
+              {iconoVista[v.tipo]}{v.nombre}
+            </button>
+          ))}
+          <Menu trigger={<IconButton size="sm" label="Añadir vista"><Plus /></IconButton>}
+            items={(Object.keys(NOMBRE_VISTA) as TipoVista[]).map((t) => ({ label: NOMBRE_VISTA[t], icon: iconoVista[t], onSelect: async () => { const id = await anadirVista(base.id, t); setVistaId(id); toast({ kind: 'success', text: `Vista ${NOMBRE_VISTA[t].toLowerCase()} creada` }); } }))} />
+        </div>
+        <div className="flex items-center gap-0.5 py-1">
+          <Filtros base={base} vista={vista} props={def.propiedades} />
+          <Ordenar base={base} vista={vista} props={def.propiedades} />
+          <OpcionesVista base={base} vista={vista} props={def.propiedades} plantillas={plantillas} />
+          <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={() => nuevo()}>Nuevo</Button>
+        </div>
+      </div>
+      {vista.filtros.length > 0 && (
+        <div className="flex flex-wrap gap-1 py-1.5">
+          {vista.filtros.map((f, i) => {
+            const n = f.clave === TITULO ? 'Título' : def.propiedades.find((p) => p.clave === f.clave)?.nombre ?? f.clave;
+            const t = f.clave === TITULO ? 'texto' : def.propiedades.find((p) => p.clave === f.clave)?.tipo ?? 'texto';
+            const op = OPS[t].find((o) => o.op === f.op);
+            return <Pill key={i} color="blue" shape="pill" onRemove={() => editarVista(base.id, vista.id, { filtros: vista.filtros.filter((_, j) => j !== i) })}>{n} {op?.label} {op?.sinValor ? '' : String(f.valor ?? '')}</Pill>;
+          })}
+        </div>
+      )}
+      <div className="pt-2">
+        {regs.length === 0 && vista.tipo !== 'calendario' ? (
+          <EmptyState icon={<Plus />} title="Esta base está vacía" text="Cada registro es una página con sus propiedades." action={<Button variant="primary" onClick={() => nuevo()}>Crear el primero</Button>} />
+        ) : filas.length === 0 && vista.tipo !== 'calendario' ? (
+          <EmptyState icon={<Filter />} title="Ningún registro cumple los filtros" action={<Button onClick={() => editarVista(base.id, vista.id, { filtros: [] })}>Quitar filtros</Button>} />
+        ) : vista.tipo === 'tabla' ? <Tabla {...props} />
+          : vista.tipo === 'tablero' ? <Tablero {...props} />
+          : vista.tipo === 'calendario' ? <Calendario {...props} />
+          : vista.tipo === 'lista' ? <Lista {...props} />
+          : <Galeria {...props} />}
+      </div>
+      <RegistroPanel base={base} id={abierto} onClose={() => setAbierto(null)} />
+    </div>
+  );
+}

@@ -181,6 +181,7 @@ export async function duplicarPagina(id: ID): Promise<Pagina | undefined> {
   const p = await db.paginas.get(id);
   if (!p) return;
   const copia = await crearPagina({ espacioId: p.espacioId, padreId: p.padreId, titulo: `${p.titulo} (copia)`, cuerpo: p.cuerpo, icono: p.icono, propiedades: p.propiedades, esPlantilla: !!p.esPlantilla });
+  if (p.base) { const c = { ...copia, base: structuredClone(p.base) }; await db.paginas.put(c); return c; }
   return copia;
 }
 
@@ -291,6 +292,7 @@ export function archivoDe(p: Pagina, tituloEnMeta?: string): string {
   if (p.orden) meta.orden = p.orden;
   if (p.esPlantilla) meta.plantilla = true;
   if (p.favorita) meta.favorita = true;
+  if (p.base) meta.base = p.base;
   for (const [k, v] of Object.entries(p.propiedades)) if (!(INTERNAS as readonly string[]).includes(k)) meta[k] = v;
   return escribirMd(meta, p.cuerpo);
 }

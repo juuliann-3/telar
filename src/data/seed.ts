@@ -2,6 +2,8 @@
 import type { ID } from './db';
 import { crearPagina } from './repo';
 import { fechaISO } from './text';
+import { anadirPropiedad, anadirVista, crearBase, crearRegistro, TITULO } from './bases';
+import { db } from './db';
 
 export async function sembrar(espacioId: ID) {
   const inicio = await crearPagina({
@@ -44,6 +46,18 @@ La web se generará desde las páginas publicadas de este espacio.
 </details>
 `,
   });
+  // base de datos de ejemplo dentro de «Web personal»
+  const tareas = await crearBase(espacioId, web.id, 'Tareas de la web');
+  await db.paginas.update(tareas.id, { icono: '✅' });
+  const horas = await anadirPropiedad(tareas.id, 'Horas', 'numero');
+  await anadirVista(tareas.id, 'tablero');
+  await anadirVista(tareas.id, 'calendario');
+  const d = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return fechaISO(x); };
+  await crearRegistro(tareas.id, { [TITULO]: 'Elegir dominio', estado: 'Hecho', fecha: d(-3), [horas]: 1 });
+  await crearRegistro(tareas.id, { [TITULO]: 'Diseñar la portada', estado: 'En curso', fecha: d(2), [horas]: 4 });
+  await crearRegistro(tareas.id, { [TITULO]: 'Escribir «Sobre mí»', estado: 'Por hacer', fecha: d(5), [horas]: 2 });
+  await crearRegistro(tareas.id, { [TITULO]: 'Publicar', estado: 'Por hacer', fecha: d(9) });
+  await db.paginas.update(web.id, { cuerpo: (await db.paginas.get(web.id))!.cuerpo.replace('## Pendiente', '## Tareas\n\n![[Tareas de la web]]\n\n## Pendiente') });
   await crearPagina({ espacioId, padreId: web.id, titulo: 'Ideas sueltas', icono: '💡', cuerpo: 'Una sección de proyectos, otra de apuntes y un modo oscuro. Volver a [[Web personal]]. #ideas' });
   await crearPagina({ espacioId, padreId: proy.id, titulo: 'Apuntes de Álgebra', icono: '📐', cuerpo: '## Espacios vectoriales\n\nUn conjunto con suma y producto por escalar que cumple los axiomas. #universidad\n\n```\nv + w = w + v\n```' });
   await crearPagina({ espacioId, titulo: 'Lecturas', icono: '📚', cuerpo: '- [ ] Terminar el libro que tengo empezado\n- [ ] Buscar algo sobre grafos\n\nRelacionado con Web personal, aunque no está enlazado.' });

@@ -229,3 +229,22 @@ describe('publicar con GitHub falso', () => {
     expect(datos.archivos().get('.app/publicaciones.json')).toBe('[]\n');
   });
 });
+
+describe('bases y sync', () => {
+  it('una base con registros viaja entera entre dispositivos', async () => {
+    const gh = crearGitHubFalso();
+    const a = await dispositivo(gh);
+    const esp = await espacioCon(a);
+    const bases = await import('../data/bases');
+    const base = await bases.crearBase(esp, null, 'Tareas');
+    await bases.crearRegistro(base.id, { [bases.TITULO]: 'Uno', estado: 'En curso', fecha: '2026-12-01' });
+    await a.sync();
+    const b = await dispositivo(gh);
+    await b.sync();
+    const bb = await b.db.paginas.get(base.id);
+    expect(bb?.base?.propiedades.map((p) => p.clave)).toEqual(['estado', 'fecha']);
+    const uno = await b.pag('Uno');
+    expect(uno?.padreId).toBe(base.id);
+    expect(uno?.propiedades).toEqual({ estado: 'En curso', fecha: '2026-12-01' });
+  });
+});

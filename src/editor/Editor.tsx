@@ -6,10 +6,11 @@ import { es } from '@blocknote/core/locales';
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import { BlockNoteView } from '@blocknote/mantine';
 import { SuggestionMenuController, getDefaultReactSlashMenuItems, useCreateBlockNote, type DefaultReactSuggestionItem } from '@blocknote/react';
-import { FilePlus2, FileText, Lightbulb, Link2, Plus } from 'lucide-react';
+import { FilePlus2, FileText, Lightbulb, Link2, Plus, Table2 } from 'lucide-react';
 import { schema, type Editor as Ed } from './schema';
 import { bloquesMd, mdBloques, type Bloque } from '../data/mdblocks';
 import { crearPagina } from '../data/repo';
+import { crearBase } from '../data/bases';
 import { db, type Pagina } from '../data/db';
 import { busqueda } from '../data/search';
 import { normalizar } from '../data/text';
@@ -121,6 +122,16 @@ export default function Editor({ pagina, onCambio, editable = true }: Props) {
           const hija = await crearPagina({ espacioId: pagina.espacioId, padreId: pagina.id, titulo: 'Nueva página' });
           editor.insertInlineContent([{ type: 'wikilink', props: { target: hija.titulo, anchor: '', alias: '' } } as never, ' ']);
           ir({ s: 'pagina', esp: pagina.espacioId, id: hija.id });
+        },
+      },
+      {
+        title: 'Base de datos', subtext: 'Tabla, tablero o calendario dentro de esta página', aliases: ['tabla', 'database', 'base', 'tablero', 'kanban', 'calendario'], group: 'Páginas', icon: <Table2 size={18} />,
+        onItemClick: async () => {
+          const hermanas = await db.paginas.where('espacioId').equals(pagina.espacioId).toArray();
+          let titulo = 'Base de datos';
+          for (let i = 2; hermanas.some((h) => h.tituloNorm === normalizar(titulo)); i++) titulo = `Base de datos ${i}`;
+          const b = await crearBase(pagina.espacioId, pagina.id, titulo);
+          insertOrUpdateBlockForSlashMenu(editor, { type: 'baseEmbed', props: { target: b.titulo } } as never);
         },
       },
       {

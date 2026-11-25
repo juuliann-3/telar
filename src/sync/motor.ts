@@ -39,6 +39,7 @@ function paginaDeArchivo(ruta: string, texto: string, idPorRuta: Map<string, ID>
     id, espacioId: pr.esp, titulo: '', tituloNorm: '', padreId: null, orden: typeof meta.orden === 'number' ? meta.orden : 0,
     icono: typeof meta.icono === 'string' ? meta.icono : undefined, propiedades, cuerpo: cuerpo.replace(/\n$/, ''),
     esPlantilla: 0, fechaDiaria: null, favorita: meta.favorita ? 1 : 0, enPapeleraEn: null,
+    ...(meta.base && typeof meta.base === 'object' ? { base: meta.base as Pagina['base'] } : {}),
     creadoEn: previa?.creadoEn ?? Date.now(), actualizadoEn: previa && previa.cuerpo === cuerpo.replace(/\n$/, '') ? previa.actualizadoEn : Date.now(), vistaEn: previa?.vistaEn,
   };
   if (pr.carpeta === '_papelera') {

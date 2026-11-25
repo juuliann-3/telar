@@ -117,6 +117,8 @@ function bloqueMd(b: Bloque, numero: number): string {
       return `![${String(p.caption || p.name || '')}](${String(p.url || '')})`;
     case 'markdownRaw':
       return plano(b.content);
+    case 'baseEmbed':
+      return `![[${String(p.target ?? '')}]]`;
     case 'paragraph':
     default: {
       const t = txt();
@@ -287,6 +289,8 @@ function nodos(ns: RootContent[], src: string): Bloque[] {
         if (n.depth > 3) out[out.length - 1] = raw(src, n);
         break;
       case 'paragraph':
+        const solo = n.children.length === 1 && n.children[0].type === 'text' ? /^!\[\[([^\]\n|#]+)\]\]$/.exec(n.children[0].value.trim()) : null;
+        if (solo) { out.push({ type: 'baseEmbed', props: { target: rest(solo[1].trim()) } }); break; }
         if (n.children.length === 1 && n.children[0].type === 'image') {
           const im = n.children[0];
           out.push({ type: 'image', props: { url: im.url, caption: im.alt ?? '' } });

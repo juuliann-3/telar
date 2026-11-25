@@ -1,11 +1,12 @@
 // S03 Árbol de páginas: anidar y reordenar arrastrando, menú contextual, renombrar en línea y teclado.
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
-import { ChevronRight, Copy, FilePlus2, FileText, MoreHorizontal, Pencil, Plus, Star, StarOff, Trash2, CornerUpLeft } from 'lucide-react';
+import { ChevronRight, Copy, FilePlus2, FileText, MoreHorizontal, Pencil, Plus, Star, StarOff, Trash2, CornerUpLeft, Table2 } from 'lucide-react';
 import { cn } from '../ui/cn';
 import { IconButton } from '../ui/base';
 import { ContextMenu, Menu, useToast, type MenuItem } from '../ui/overlays';
 import type { ID, Pagina } from '../data/db';
 import { actualizarPagina, aPapelera, crearPagina, duplicarPagina, moverPagina, renombrarPagina, restaurar } from '../data/repo';
+import { crearBase } from '../data/bases';
 import { ir } from '../lib/router';
 
 const leerAbiertos = (esp: ID): Set<ID> => {
@@ -53,6 +54,7 @@ export function Tree({ espacioId, paginas, actualId, onNavegar }: { espacioId: I
 
   const menu = (p: Pagina): MenuItem[] => [
     { label: 'Nueva subpágina', icon: <FilePlus2 />, onSelect: () => nueva(p.id) },
+    { label: 'Nueva base de datos dentro', icon: <Table2 />, onSelect: async () => { const b = await crearBase(espacioId, p.id); setAbiertos((s) => new Set([...s, p.id])); abrir(b.id); } },
     { label: 'Renombrar', icon: <Pencil />, shortcut: 'F2', onSelect: () => setRenombrando(p.id) },
     { label: 'Duplicar', icon: <Copy />, onSelect: async () => { const c = await duplicarPagina(p.id); if (c) abrir(c.id); } },
     { label: p.favorita ? 'Quitar de favoritos' : 'Añadir a favoritos', icon: p.favorita ? <StarOff /> : <Star />, onSelect: () => actualizarPagina(p.id, { favorita: p.favorita ? 0 : 1 }) },
@@ -104,7 +106,7 @@ export function Tree({ espacioId, paginas, actualId, onNavegar }: { espacioId: I
   recoger(null);
 
   const item = (p: Pagina, depth: number) => {
-    const ks = hijos(p.id);
+    const ks = p.base ? [] : hijos(p.id);
     const open = abiertos.has(p.id);
     const sel = p.id === actualId;
     const d = destino?.id === p.id ? destino.zona : null;

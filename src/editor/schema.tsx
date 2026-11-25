@@ -5,6 +5,25 @@ import { AlertTriangle, Info, Lightbulb, StickyNote, FileCode2 } from 'lucide-re
 import { actual } from '../lib/estado';
 import { ir } from '../lib/router';
 import { buscarPorTitulo, resolverEnlace } from '../data/repo';
+import { lazy, Suspense } from 'react';
+
+const BaseView = lazy(() => import('../screens/base/BaseView'));
+
+/* ---------- Base de datos en línea (![[Base]]) ---------- */
+function BaseEmbedView({ target }: { target: string }) {
+  const esp = actual.espacioId;
+  const base = useLiveQuery(() => (esp ? buscarPorTitulo(esp, target).then((p) => p ?? null) : null), [esp, target]);
+  if (base === undefined) return <div className="h-24 w-full animate-pulse rounded-md bg-surface" />;
+  if (!base || !base.base) {
+    return <div className="w-full rounded-md border border-dashed border-border-input p-3 text-sm text-text-muted">«{target}» no es una base de datos (o ya no existe).</div>;
+  }
+  return <div className="w-full"><Suspense fallback={<div className="h-24 animate-pulse rounded-md bg-surface" />}><BaseView baseId={base.id} embebida /></Suspense></div>;
+}
+
+export const BaseEmbed = createReactBlockSpec(
+  { type: 'baseEmbed', propSchema: { target: { default: '' } }, content: 'none' },
+  { render: ({ block }) => <BaseEmbedView target={block.props.target} /> },
+);
 
 /* ---------- [[enlace]] en línea ---------- */
 function WikiLinkView({ target, anchor, alias }: { target: string; anchor: string; alias: string }) {
@@ -89,6 +108,7 @@ export const schema = BlockNoteSchema.create({
     heading: createHeadingBlockSpec({ levels: [1, 2, 3] }),
     callout: Callout(),
     markdownRaw: MarkdownRaw(),
+    baseEmbed: BaseEmbed(),
   },
   inlineContentSpecs: { ...defaultInlineContentSpecs, wikilink: WikiLink },
 });

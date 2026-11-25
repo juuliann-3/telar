@@ -12,9 +12,14 @@ import { href, ir } from '../lib/router';
 import Shell from '../shell/Shell';
 import { PanelPagina } from './PanelPagina';
 import { Compartir } from './Compartir';
+import { RegistroProps } from './base/Registro';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { fechaISO } from '../data/text';
+import { abrirDiaria } from '../data/repo';
 import { nombreArchivo } from '../data/text';
 
 const Editor = lazy(() => import('../editor/Editor'));
+const BaseView = lazy(() => import('./base/BaseView'));
 
 const EMOJIS = '📄📝📌📎📚📖🗂️🗓️📅✅☑️⭐💡🔥🚀🎯🧠🧪📐🧮💻🛠️⚙️🌐🏠🎓💼🎨🎵🎮🏃🍳🌱✈️🧳💬❤️🙏🌙☀️'.match(/\p{Extended_Pictographic}️?/gu)!;
 
@@ -143,10 +148,28 @@ function SugerirPlantilla({ p }: { p: Pagina }) {
   );
 }
 
+function NavDiaria({ p }: { p: Pagina }) {
+  const d = new Date(p.fechaDiaria + 'T00:00:00');
+  const mover = async (dias: number) => {
+    const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + dias);
+    const q = await abrirDiaria(p.espacioId, fechaISO(n));
+    ir({ s: 'pagina', esp: p.espacioId, id: q.id });
+  };
+  return (
+    <div className="mb-2 flex items-center gap-1 text-sm text-text-muted">
+      <IconButton label="Día anterior" onClick={() => mover(-1)}><ChevronLeft /></IconButton>
+      <span className="capitalize">{d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+      <IconButton label="Día siguiente" onClick={() => mover(1)}><ChevronRight /></IconButton>
+      {p.fechaDiaria !== fechaISO() && <Button size="sm" variant="ghost" onClick={async () => { const q = await abrirDiaria(p.espacioId); ir({ s: 'pagina', esp: p.espacioId, id: q.id }); }}>Hoy</Button>}
+    </div>
+  );
+}
+
 export default function PageScreen({ esp, id }: { esp: string; id: string }) {
   const p = useLiveQuery(() => db.paginas.get(id).then((x) => x ?? null), [id]);
   const todas = useLiveQuery(() => db.paginas.where('espacioId').equals(esp).toArray(), [esp]) ?? [];
   const { alternarPanel, panelAbierto } = useEstado();
+  const padre = useLiveQuery(() => (p?.padreId ? db.paginas.get(p.padreId) : undefined), [p?.padreId]);
   const toast = useToast();
   const [compartir, setCompartir] = useState(false);
 
@@ -201,7 +224,7 @@ export default function PageScreen({ esp, id }: { esp: string; id: string }) {
           <Button size="sm" variant="ghost" className="text-on-accent hover:bg-transparent hover:underline" onClick={async () => { if (confirm('¿Borrar del todo? No se puede deshacer.')) { await borrarDefinitivo(p.id); ir({ s: 'papelera', esp }); } }}>Borrar del todo</Button>
         </div>
       )}
-      <article className="mx-auto max-w-(--layout-content) px-5 pb-40 pt-8 md:px-12 lg:px-0 lg:pt-16">
+      <article className={`mx-auto px-5 pb-40 pt-8 md:px-12 lg:pt-16 ${p.base ? 'max-w-(--layout-content-wide)' : 'max-w-(--layout-content) lg:px-0'}`}>
         <div className="group/head mb-1 flex items-center gap-2">
           <Popover trigger={
             p.icono
@@ -215,14 +238,23 @@ export default function PageScreen({ esp, id }: { esp: string; id: string }) {
           </Popover>
         </div>
         {p.esPlantilla === 1 && <p className="mb-2 text-sm text-text-muted">Plantilla · variables: <code className="rounded-xs bg-surface px-1">{'{{fecha}}'}</code> <code className="rounded-xs bg-surface px-1">{'{{hora}}'}</code> <code className="rounded-xs bg-surface px-1">{'{{titulo}}'}</code></p>}
+        {p.fechaDiaria && <NavDiaria p={p} />}
         <Titulo p={p} />
-        <Propiedades p={p} />
-        <SugerirPlantilla p={p} />
-        <div className="-mx-[54px]">
-          <Suspense fallback={<div className="mx-[54px] h-6 animate-pulse rounded-xs bg-surface" />}>
-            <Editor key={p.id} pagina={p} editable={!p.enPapeleraEn} onCambio={(md) => guardarCuerpo(p.id, md)} />
-          </Suspense>
-        </div>
+        {p.base ? (
+          <div className="mt-4">
+            <Suspense fallback={<div className="h-40 animate-pulse rounded-md bg-surface" />}><BaseView baseId={p.id} /></Suspense>
+          </div>
+        ) : (
+          <>
+            {padre?.base ? <RegistroProps base={padre} p={p} /> : <Propiedades p={p} />}
+            <SugerirPlantilla p={p} />
+            <div className="-mx-[54px]">
+              <Suspense fallback={<div className="mx-[54px] h-6 animate-pulse rounded-xs bg-surface" />}>
+                <Editor key={p.id} pagina={p} editable={!p.enPapeleraEn} onCambio={(md) => guardarCuerpo(p.id, md)} />
+              </Suspense>
+            </div>
+          </>
+        )}
       </article>
       <Compartir p={p} open={compartir} onOpenChange={setCompartir} />
     </Shell>

@@ -32,3 +32,9 @@
 
 /* Menús de BlockNote con nuestros radios y sombras */
 .bn-container .bn-suggestion-menu, .bn-container .mantine-Menu-dropdown { border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-pop) !important; border: 1px solid var(--border) !important; }
+
+/* Base de datos dentro del editor: tipografía de interfaz, no de documento */
+.editor-notas .base-view { font-size: var(--text-sm); line-height: var(--text-sm--line-height); user-select: text; }
+.editor-notas .base-view a { color: inherit; text-decoration: none; }
+.editor-notas .base-view a:hover { text-decoration: underline; }
+.editor-notas .base-view p { margin: 0; }

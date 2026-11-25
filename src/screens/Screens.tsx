@@ -273,13 +273,6 @@ export function Pendiente({ esp, titulo, icono, texto, hito }: { esp: string; ti
   );
 }
 export const GrafoPendiente = ({ esp }: { esp: string }) => <Pendiente esp={esp} titulo="Grafo" icono={<Network />} texto="Verás todas tus páginas como nodos unidos por sus enlaces." hito="hito 6 (funciones importantes)" />;
-export const CalendarioPendiente = ({ esp }: { esp: string }) => (
-  <Shell esp={esp} header={<span className="px-1.5 text-sm text-text-muted">Calendario</span>}>
-    <Pagina_>
-      <EmptyState icon={<CalendarDays />} title="Calendario: en construcción" text="Mostrará las notas diarias y todo lo que tenga fecha en tus bases de datos. Llega en el hito 4. De momento puedes abrir la nota de hoy." action={<Button variant="primary" onClick={() => ir({ s: 'diario', esp, fecha: '' })}>Abrir la nota de hoy</Button>} />
-    </Pagina_>
-  </Shell>
-);
 export const PublicadaPendiente = () => (
   <main className="flex min-h-dvh items-center justify-center p-6"><EmptyState icon={<LayoutGrid />} title="Página publicada" text="Las páginas públicas se servirán desde tu repositorio notas-publicadas cuando se active la publicación." /></main>
 );

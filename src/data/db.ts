@@ -11,7 +11,7 @@ export interface Espacio {
   id: ID;
   nombre: string;
   creadoEn: number;
-  ajustes: { semanaEmpieza: 1 | 0; plantillaDiariaId?: ID };
+  ajustes: { semanaEmpieza: 1 | 0; plantillaDiariaId?: ID; baseEventosId?: ID };
 }
 
 export interface Pagina {
@@ -31,6 +31,7 @@ export interface Pagina {
   creadoEn: number;
   actualizadoEn: number;
   vistaEn?: number;                     // para "Recientes"
+  base?: import('./bases').DefBase;     // si es una base de datos: esquema y vistas
 }
 
 export interface Enlace {

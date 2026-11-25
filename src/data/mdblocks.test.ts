@@ -113,3 +113,11 @@ describe('texto', () => {
     expect(leerMd('sin frontmatter').meta).toEqual({});
   });
 });
+
+describe('base en línea', () => {
+  it('![[Base]] en su propia línea es un bloque y vuelve igual', () => {
+    const md = 'Antes\n\n![[Tareas]]\n\nDespués';
+    expect(mdBloques(md)[1]).toEqual({ type: 'baseEmbed', props: { target: 'Tareas' } });
+    expect(bloquesMd(mdBloques(md))).toBe(md);
+  });
+});

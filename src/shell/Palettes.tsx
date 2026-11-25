@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { db, type ID, type Pagina } from '../data/db';
 import { abrirDiaria, actualizarPagina, aPapelera, crearPagina, exportarZip } from '../data/repo';
+import { crearBase } from '../data/bases';
 import { busqueda } from '../data/search';
 import { fragmento, normalizar } from '../data/text';
 import { CommandList, CommandPalette, useListKeys, type CommandItem } from '../ui/lists';
@@ -96,6 +97,7 @@ export function Comandos({ esp, paginaActual }: { esp: ID; paginaActual?: Pagina
   const nueva = async () => { const p = await crearPagina({ espacioId: esp }); ir({ s: 'pagina', esp, id: p.id }); };
   const cmds: (CommandItem & { run: () => void })[] = [
     { id: 'nueva', label: 'Nueva página', group: 'Páginas', icon: <FilePlus2 />, shortcut: 'Alt N', run: nueva },
+    { id: 'base', label: 'Nueva base de datos', group: 'Páginas', icon: <LayoutGrid />, keywords: 'tabla tablero kanban database', run: async () => { const b = await crearBase(esp, null); ir({ s: 'pagina', esp, id: b.id }); } },
     { id: 'buscar', label: 'Buscar páginas', group: 'Páginas', icon: <Search />, shortcut: 'Ctrl K', run: () => setTimeout(() => setBuscador(true), 50) },
     { id: 'hoy', label: 'Abrir la nota de hoy', group: 'Páginas', icon: <Sun />, keywords: 'diaria diario', run: async () => { const p = await abrirDiaria(esp); ir({ s: 'pagina', esp, id: p.id }); } },
     ...(paginaActual ? [

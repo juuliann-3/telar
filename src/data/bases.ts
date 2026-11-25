@@ -1,0 +1,269 @@
+// Bases de datos. Una base es una página con `base:` en el frontmatter (esquema y vistas);
+// sus registros son sus subpáginas, con los valores en el frontmatter de cada una.
+// En el repo: `Tareas.md` (definición) + `Tareas/<registro>.md`.
+import { ulid } from 'ulid';
+import { db, type ID, type Pagina } from './db';
+import { crearPagina, indexar } from './repo';
+import { normalizar } from './text';
+import type { PillColor } from '../ui/base';
+
+export type TipoProp = 'texto' | 'numero' | 'seleccion' | 'multiseleccion' | 'fecha' | 'casilla' | 'url';
+export interface Opcion { valor: string; color: PillColor }
+export interface DefProp { clave: string; nombre: string; tipo: TipoProp; opciones?: Opcion[] }
+export type TipoVista = 'tabla' | 'tablero' | 'calendario' | 'lista' | 'galeria';
+export type Op = 'contiene' | 'no_contiene' | 'es' | 'no_es' | 'vacio' | 'no_vacio' | 'mayor' | 'menor' | 'antes' | 'despues';
+export interface Filtro { clave: string; op: Op; valor?: string | number | boolean }
+export interface Orden { clave: string; dir: 'asc' | 'desc' }
+export interface Vista {
+  id: string; nombre: string; tipo: TipoVista;
+  filtros: Filtro[]; orden: Orden[];
+  agruparPor?: string; propiedadFecha?: string; visibles?: string[];
+}
+export interface DefBase { propiedades: DefProp[]; vistas: Vista[]; plantilla?: ID }
+
+export const TITULO = '__titulo'; // clave virtual de la columna de título
+
+export const NOMBRE_TIPO: Record<TipoProp, string> = {
+  texto: 'Texto', numero: 'Número', seleccion: 'Selección', multiseleccion: 'Selección múltiple', fecha: 'Fecha', casilla: 'Casilla', url: 'Enlace',
+};
+export const NOMBRE_VISTA: Record<TipoVista, string> = { tabla: 'Tabla', tablero: 'Tablero', calendario: 'Calendario', lista: 'Lista', galeria: 'Galería' };
+const COLORES: PillColor[] = ['gray', 'blue', 'green', 'yellow', 'orange', 'red', 'purple', 'pink', 'brown'];
+
+export function defPorDefecto(): DefBase {
+  return {
+    propiedades: [
+      { clave: 'estado', nombre: 'Estado', tipo: 'seleccion', opciones: [{ valor: 'Por hacer', color: 'gray' }, { valor: 'En curso', color: 'blue' }, { valor: 'Hecho', color: 'green' }] },
+      { clave: 'fecha', nombre: 'Fecha', tipo: 'fecha' },
+    ],
+    vistas: [{ id: 'v' + ulid().slice(-6), nombre: 'Tabla', tipo: 'tabla', filtros: [], orden: [] }],
+  };
+}
+
+export const esBase = (p?: Pagina | null): boolean => !!p?.base;
+
+/* ---------------- lectura y escritura ---------------- */
+export async function crearBase(espacioId: ID, padreId: ID | null, titulo = 'Base de datos sin título'): Promise<Pagina> {
+  const p = await crearPagina({ espacioId, padreId, titulo, icono: '🗃️' });
+  const n = { ...p, base: defPorDefecto() };
+  await db.paginas.put(n);
+  return n;
+}
+
+export async function guardarDef(baseId: ID, cambiar: (d: DefBase) => DefBase) {
+  await db.transaction('rw', db.paginas, async () => {
+    const p = await db.paginas.get(baseId);
+    if (!p?.base) return;
+    await db.paginas.put({ ...p, base: cambiar(structuredClone(p.base)), actualizadoEn: Date.now() });
+  });
+}
+
+export async function registros(baseId: ID): Promise<Pagina[]> {
+  const b = await db.paginas.get(baseId);
+  if (!b) return [];
+  return (await db.paginas.where('espacioId').equals(b.espacioId).toArray()).filter((p) => p.padreId === baseId && !p.enPapeleraEn);
+}
+
+export async function crearRegistro(baseId: ID, valores: Record<string, unknown> = {}, titulo = ''): Promise<Pagina> {
+  const b = await db.paginas.get(baseId);
+  if (!b?.base) throw new Error('No es una base de datos');
+  const props = Object.fromEntries(Object.entries(valores).filter(([k]) => k !== TITULO));
+  const plantilla = b.base.plantilla && (await db.paginas.get(b.base.plantilla)) ? b.base.plantilla : undefined;
+  return crearPagina({ espacioId: b.espacioId, padreId: baseId, titulo: String(valores[TITULO] ?? titulo), propiedades: props, plantillaId: plantilla });
+}
+
+export async function setValor(paginaId: ID, clave: string, valor: unknown) {
+  const p = await db.paginas.get(paginaId);
+  if (!p) return;
+  const propiedades = { ...p.propiedades };
+  if (valor === null || valor === undefined || valor === '' || (Array.isArray(valor) && !valor.length)) delete propiedades[clave];
+  else propiedades[clave] = valor;
+  const n = { ...p, propiedades, actualizadoEn: Date.now() };
+  await db.paginas.put(n);
+  await indexar(n);
+}
+
+/* ---------------- esquema ---------------- */
+export function claveNueva(nombre: string, existentes: string[]): string {
+  const base = normalizar(nombre).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'prop';
+  let k = base;
+  for (let i = 2; existentes.includes(k) || k === 'tags' || k === 'base' || k === 'id' || k === 'titulo'; i++) k = `${base}_${i}`;
+  return k;
+}
+
+export async function anadirPropiedad(baseId: ID, nombre: string, tipo: TipoProp): Promise<string> {
+  let clave = '';
+  await guardarDef(baseId, (d) => {
+    clave = claveNueva(nombre, d.propiedades.map((p) => p.clave));
+    d.propiedades.push({ clave, nombre: nombre.trim() || NOMBRE_TIPO[tipo], tipo, ...(tipo === 'seleccion' || tipo === 'multiseleccion' ? { opciones: [] } : {}) });
+    return d;
+  });
+  return clave;
+}
+
+export const renombrarPropiedad = (baseId: ID, clave: string, nombre: string) =>
+  guardarDef(baseId, (d) => ({ ...d, propiedades: d.propiedades.map((p) => (p.clave === clave ? { ...p, nombre: nombre.trim() || p.nombre } : p)) }));
+
+/** Convierte un valor al nuevo tipo sin perder lo que tenga sentido conservar. */
+export function convertir(v: unknown, a: TipoProp): unknown {
+  if (v === undefined || v === null || v === '') return undefined;
+  const txt = Array.isArray(v) ? v.join(', ') : String(v);
+  switch (a) {
+    case 'texto': case 'url': return txt;
+    case 'numero': { const n = parseFloat(txt.replace(',', '.')); return Number.isFinite(n) ? n : undefined; }
+    case 'seleccion': return Array.isArray(v) ? (v[0] !== undefined ? String(v[0]) : undefined) : txt;
+    case 'multiseleccion': return Array.isArray(v) ? v.map(String) : txt.split(',').map((s) => s.trim()).filter(Boolean);
+    case 'fecha': { const m = /^\d{4}-\d{2}-\d{2}/.exec(txt); return m ? m[0] : undefined; }
+    case 'casilla': return v === true || /^(true|sí|si|x|1|hecho)$/i.test(txt);
+  }
+}
+
+export async function cambiarTipo(baseId: ID, clave: string, tipo: TipoProp) {
+  const regs = await registros(baseId);
+  const b = await db.paginas.get(baseId);
+  const def = b?.base?.propiedades.find((p) => p.clave === clave);
+  if (!def) return;
+  // las opciones de selección nacen de los valores existentes
+  let opciones = def.opciones ?? [];
+  if (tipo === 'seleccion' || tipo === 'multiseleccion') {
+    const vals = new Set<string>();
+    for (const r of regs) { const c = convertir(r.propiedades[clave], tipo); (Array.isArray(c) ? c : c ? [c] : []).forEach((x) => vals.add(String(x))); }
+    for (const v of vals) if (!opciones.some((o) => o.valor === v)) opciones = [...opciones, { valor: v, color: COLORES[opciones.length % COLORES.length] }];
+  }
+  await guardarDef(baseId, (d) => ({ ...d, propiedades: d.propiedades.map((p) => (p.clave === clave ? { ...p, tipo, opciones: tipo === 'seleccion' || tipo === 'multiseleccion' ? opciones : undefined } : p)) }));
+  for (const r of regs) await setValor(r.id, clave, convertir(r.propiedades[clave], tipo));
+}
+
+export async function borrarPropiedad(baseId: ID, clave: string) {
+  await guardarDef(baseId, (d) => ({
+    ...d,
+    propiedades: d.propiedades.filter((p) => p.clave !== clave),
+    vistas: d.vistas.map((v) => ({
+      ...v, filtros: v.filtros.filter((f) => f.clave !== clave), orden: v.orden.filter((o) => o.clave !== clave),
+      agruparPor: v.agruparPor === clave ? undefined : v.agruparPor, propiedadFecha: v.propiedadFecha === clave ? undefined : v.propiedadFecha,
+      visibles: v.visibles?.filter((k) => k !== clave),
+    })),
+  }));
+  for (const r of await registros(baseId)) if (clave in r.propiedades) await setValor(r.id, clave, undefined);
+}
+
+/** Añade una opción a una selección si no existe (al escribir un valor nuevo). */
+export async function asegurarOpcion(baseId: ID, clave: string, valor: string): Promise<void> {
+  await guardarDef(baseId, (d) => ({
+    ...d,
+    propiedades: d.propiedades.map((p) => (p.clave === clave && !(p.opciones ?? []).some((o) => o.valor === valor)
+      ? { ...p, opciones: [...(p.opciones ?? []), { valor, color: COLORES[(p.opciones?.length ?? 0) % COLORES.length] }] } : p)),
+  }));
+}
+
+export async function borrarOpcion(baseId: ID, clave: string, valor: string) {
+  await guardarDef(baseId, (d) => ({ ...d, propiedades: d.propiedades.map((p) => (p.clave === clave ? { ...p, opciones: (p.opciones ?? []).filter((o) => o.valor !== valor) } : p)) }));
+  for (const r of await registros(baseId)) {
+    const v = r.propiedades[clave];
+    if (v === valor) await setValor(r.id, clave, undefined);
+    else if (Array.isArray(v) && v.includes(valor)) await setValor(r.id, clave, v.filter((x) => x !== valor));
+  }
+}
+
+export const colorOpcion = (def: DefProp | undefined, valor: string): PillColor => def?.opciones?.find((o) => o.valor === valor)?.color ?? 'gray';
+
+/* ---------------- vistas ---------------- */
+export async function anadirVista(baseId: ID, tipo: TipoVista): Promise<string> {
+  const id = 'v' + ulid().slice(-6);
+  await guardarDef(baseId, (d) => {
+    const v: Vista = { id, nombre: NOMBRE_VISTA[tipo], tipo, filtros: [], orden: [] };
+    if (tipo === 'tablero') v.agruparPor = d.propiedades.find((p) => p.tipo === 'seleccion')?.clave;
+    if (tipo === 'calendario') v.propiedadFecha = d.propiedades.find((p) => p.tipo === 'fecha')?.clave;
+    d.vistas.push(v);
+    return d;
+  });
+  return id;
+}
+export const editarVista = (baseId: ID, id: string, cambios: Partial<Vista>) =>
+  guardarDef(baseId, (d) => ({ ...d, vistas: d.vistas.map((v) => (v.id === id ? { ...v, ...cambios } : v)) }));
+export const borrarVista = (baseId: ID, id: string) =>
+  guardarDef(baseId, (d) => (d.vistas.length > 1 ? { ...d, vistas: d.vistas.filter((v) => v.id !== id) } : d));
+
+/* ---------------- consulta (pura, testeable) ---------------- */
+export const valor = (p: Pagina, clave: string): unknown => (clave === TITULO ? p.titulo : p.propiedades[clave]);
+const vacio = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+export function cumple(p: Pagina, f: Filtro, def?: DefProp): boolean {
+  const v = valor(p, f.clave);
+  if (f.op === 'vacio') return vacio(v);
+  if (f.op === 'no_vacio') return !vacio(v);
+  const q = f.valor;
+  const tipo = f.clave === TITULO ? 'texto' : def?.tipo ?? 'texto';
+  switch (tipo) {
+    case 'numero': {
+      const n = typeof v === 'number' ? v : NaN; const m = Number(q);
+      if (f.op === 'es') return n === m; if (f.op === 'no_es') return n !== m;
+      if (f.op === 'mayor') return n > m; if (f.op === 'menor') return n < m;
+      return true;
+    }
+    case 'casilla': return f.op === 'es' ? !!v === !!q : !!v !== !!q;
+    case 'fecha': {
+      const s = typeof v === 'string' ? v : '';
+      if (f.op === 'es') return s === q; if (f.op === 'antes') return !!s && s < String(q); if (f.op === 'despues') return !!s && s > String(q);
+      return true;
+    }
+    case 'multiseleccion': {
+      const arr = Array.isArray(v) ? v.map(String) : [];
+      if (f.op === 'contiene' || f.op === 'es') return arr.includes(String(q));
+      if (f.op === 'no_contiene' || f.op === 'no_es') return !arr.includes(String(q));
+      return true;
+    }
+    default: {
+      const a = normalizar(String(v ?? '')); const b = normalizar(String(q ?? ''));
+      if (f.op === 'contiene') return a.includes(b); if (f.op === 'no_contiene') return !a.includes(b);
+      if (f.op === 'es') return a === b; if (f.op === 'no_es') return a !== b;
+      return true;
+    }
+  }
+}
+
+function comparar(a: unknown, b: unknown, def?: DefProp): number {
+  if (vacio(a) && vacio(b)) return 0;
+  if (vacio(a)) return 1; // vacíos al final
+  if (vacio(b)) return -1;
+  if (def?.tipo === 'numero') return Number(a) - Number(b);
+  if (def?.tipo === 'casilla') return (a ? 1 : 0) - (b ? 1 : 0);
+  if (def?.tipo === 'seleccion' && def.opciones) {
+    const i = (x: unknown) => { const k = def.opciones!.findIndex((o) => o.valor === x); return k < 0 ? 999 : k; };
+    return i(a) - i(b);
+  }
+  return String(Array.isArray(a) ? a.join(',') : a).localeCompare(String(Array.isArray(b) ? b.join(',') : b), 'es', { numeric: true, sensitivity: 'base' });
+}
+
+export function consultar(def: DefBase, vista: Vista, regs: Pagina[]): Pagina[] {
+  const porClave = new Map(def.propiedades.map((p) => [p.clave, p]));
+  let out = regs.filter((r) => vista.filtros.every((f) => cumple(r, f, porClave.get(f.clave))));
+  const orden = vista.orden.length ? vista.orden : [];
+  out = [...out].sort((a, b) => {
+    for (const o of orden) {
+      const c = comparar(valor(a, o.clave), valor(b, o.clave), porClave.get(o.clave));
+      if (c) return o.dir === 'asc' ? c : -c;
+    }
+    return a.orden - b.orden || a.creadoEn - b.creadoEn;
+  });
+  return out;
+}
+
+/** Grupos para tablero (o tabla agrupada): una columna por opción + "Sin valor". */
+export function agrupar(def: DefBase, clave: string | undefined, regs: Pagina[]): { valor: string | null; registros: Pagina[] }[] {
+  const prop = def.propiedades.find((p) => p.clave === clave);
+  if (!prop) return [{ valor: null, registros: regs }];
+  const valores = prop.tipo === 'seleccion' || prop.tipo === 'multiseleccion' ? (prop.opciones ?? []).map((o) => o.valor) : [...new Set(regs.map((r) => String(r.propiedades[prop.clave] ?? '')).filter(Boolean))];
+  const grupos = valores.map((v) => ({ valor: v as string | null, registros: regs.filter((r) => { const x = r.propiedades[prop.clave]; return Array.isArray(x) ? x.includes(v) : String(x ?? '') === v; }) }));
+  const sin = regs.filter((r) => vacio(r.propiedades[prop.clave]) || (prop.opciones && !valores.some((v) => { const x = r.propiedades[prop.clave]; return Array.isArray(x) ? x.includes(v) : x === v; })));
+  return [{ valor: null, registros: sin }, ...grupos];
+}
+
+export const OPS: Record<string, { op: Op; label: string; sinValor?: boolean }[]> = {
+  texto: [{ op: 'contiene', label: 'contiene' }, { op: 'no_contiene', label: 'no contiene' }, { op: 'es', label: 'es' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
+  numero: [{ op: 'es', label: '=' }, { op: 'no_es', label: '≠' }, { op: 'mayor', label: '>' }, { op: 'menor', label: '<' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
+  seleccion: [{ op: 'es', label: 'es' }, { op: 'no_es', label: 'no es' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
+  multiseleccion: [{ op: 'contiene', label: 'contiene' }, { op: 'no_contiene', label: 'no contiene' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
+  fecha: [{ op: 'es', label: 'es el' }, { op: 'antes', label: 'antes del' }, { op: 'despues', label: 'después del' }, { op: 'vacio', label: 'está vacía', sinValor: true }, { op: 'no_vacio', label: 'tiene fecha', sinValor: true }],
+  casilla: [{ op: 'es', label: 'es' }],
+  url: [{ op: 'contiene', label: 'contiene' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
+};
