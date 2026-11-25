@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; script-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Telar · Notas enlazadas y bases de datos en tus propios archivos</title>
+<meta name="description" content="Telar une notas enlazadas y bases de datos con vistas de tabla, tablero y calendario. Markdown en tu dispositivo, sin conexión y con sync gratis por GitHub.">
+<meta name="theme-color" content="#0b6b6b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#ffffff;--surface:#f7f7f5;--border:#e6e5e1;--text:#1f1f1d;--muted:#5f5e5a;--accent:#0b6b6b;--accent-hover:#085858;--accent-soft:#dcf1ef;--on-accent:#ffffff;
+  --sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1d;--surface:#222225;--border:#36363b;--text:#e9e9e6;--muted:#a8a8a3;--accent:#5fd0c7;--accent-hover:#86ddd6;--accent-soft:#173a39;--on-accent:#04201e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans)}
+a{color:var(--accent)}
+a:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--bg);padding:8px;z-index:9}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.15rem;color:var(--text);text-decoration:none}
+.marca img{width:28px;height:28px}
+.btn{display:inline-block;background:var(--accent);color:var(--on-accent);text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px}
+.btn:hover{background:var(--accent-hover)}
+.btn.sec{background:transparent;color:var(--accent);border:1px solid var(--border);padding:9px 16px}
+h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;letter-spacing:-.02em;margin:48px 0 16px;max-width:16ch}
+h2{font-size:1.6rem;letter-spacing:-.01em;margin:0 0 20px}
+h3{font-size:1.05rem;margin:0 0 6px}
+.lead{font-size:1.15rem;color:var(--muted);max-width:60ch;margin:0 0 28px}
+.hero-img{display:grid;grid-template-columns:1fr 200px;gap:20px;align-items:end;margin:48px 0 0}
+.hero-img img{width:100%;height:auto;border:1px solid var(--border);border-radius:12px;display:block}
+.hero-img .movil img{border-radius:20px}
+section{padding:72px 0;border-top:1px solid var(--border)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px}
+.card p,.paso p{margin:0;color:var(--muted)}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--text);font-weight:700;margin-bottom:10px}
+.etq{display:inline-block;font-size:.75rem;font-weight:600;background:var(--accent-soft);color:var(--text);border-radius:4px;padding:1px 7px;margin-bottom:8px}
+ul.mas{columns:2;gap:32px;color:var(--muted);padding-left:20px}
+table{border-collapse:collapse;width:100%;max-width:520px}
+th,td{text-align:left;border-bottom:1px solid var(--border);padding:12px 8px}
+td.precio{font-size:1.4rem;font-weight:700}
+details{border-bottom:1px solid var(--border);padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--muted);margin:8px 0 0}
+.final{text-align:center}
+footer{padding:32px 0;color:var(--muted);font-size:.875rem;border-top:1px solid var(--border)}
+code{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:0 4px;font-size:.9em}
+@media (max-width:720px){.hero-img{grid-template-columns:1fr}.hero-img .movil{display:none}ul.mas{columns:1}section{padding:56px 0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<div class="wrap">
+  <header class="top">
+    <a class="marca" href="presentacion.html"><img src="favicon.svg" alt="" width="28" height="28">Telar</a>
+    <a class="btn sec" href="./">Abrir Telar</a>
+  </header>
+
+  <main id="contenido">
+    <h1>Tus notas y tus tablas, en un mismo sitio. Y en tus archivos.</h1>
+    <p class="lead">Telar une notas enlazadas y bases de datos con vistas de tabla, tablero y calendario. Todo se guarda como Markdown en tu dispositivo, funciona sin conexión y se sincroniza gratis con tu GitHub.</p>
+    <a class="btn" href="./">Abrir Telar</a>
+    <div class="hero-img">
+      <img src="img/telar-tabla.png" width="1440" height="900" alt="Telar en el escritorio: árbol de páginas a la izquierda y una base «Tareas de la web» en vista de tabla con estado, fecha y horas, y pestañas Tablero y Calendario.">
+      <div class="movil"><img src="img/telar-movil.png" width="780" height="1688" alt="La misma base en un móvil."></div>
+    </div>
+
+    <section aria-labelledby="problema">
+      <h2 id="problema">Dos cosas que no deberían pasar</h2>
+      <div class="grid">
+        <div class="card"><h3>Elegir entre pensar y organizar</h3><p>Mucha gente escribe en una app de archivos locales y se va a otra solo por las bases de datos, aunque allí sus datos vivan en un servidor ajeno y no funcionen bien sin conexión.</p></div>
+        <div class="card"><h3>Esperar a tu propia app</h3><p>Bases que se arrastran en cuanto tienen unas decenas de filas, y móviles que tardan tanto en abrir que la nota rápida acaba en otro sitio.</p></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="como">
+      <h2 id="como">Cómo funciona</h2>
+      <div class="grid">
+        <div class="paso"><span class="num">1</span><h3>Escribe</h3><p>Páginas anidadas, <code>[[enlaces]]</code> entre notas y el menú «/» para listas, avisos o una base.</p></div>
+        <div class="paso"><span class="num">2</span><h3>Ordena</h3><p>Convierte una página en base: sus subpáginas son los registros, y los ves en tabla, tablero, calendario, lista o galería.</p></div>
+        <div class="paso"><span class="num">3</span><h3>Llévatelo</h3><p>Conecta un repositorio de GitHub y tus notas viajan entre dispositivos como archivos <code>.md</code> normales.</p></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="funciones">
+      <h2 id="funciones">Lo que hace distinto</h2>
+      <div class="grid">
+        <div class="card"><span class="etq">Bases</span><h3>Bases sobre tus archivos</h3><p>Cada registro es un archivo Markdown con sus propiedades arriba. Puedes abrirlo con cualquier editor.</p></div>
+        <div class="card"><span class="etq">Sin conexión</span><h3>Funciona sin red</h3><p>Se instala desde el navegador y guarda todo en el dispositivo. Abre y edita en un avión.</p></div>
+        <div class="card"><span class="etq">Sync</span><h3>Sincroniza gratis</h3><p>Con tu propio repositorio de GitHub. Si dos dispositivos cambian lo mismo, guarda una copia y no pierdes nada.</p></div>
+        <div class="card"><span class="etq">Tus datos</span><h3>Entra y sal cuando quieras</h3><p>Importa cualquier carpeta de Markdown o un .zip. Exporta todo a .zip con un clic.</p></div>
+        <div class="card"><span class="etq">Simple</span><h3>Empieza en blanco</h3><p>Un espacio nuevo puede arrancar vacío. Las bases y el grafo están ahí cuando los buscas, no antes.</p></div>
+      </div>
+      <h3 style="margin-top:32px">Y además</h3>
+      <ul class="mas">
+        <li>Calendario mensual y semanal</li><li>Nota del día con plantilla</li><li>Grafo de enlaces</li><li>Etiquetas y búsqueda</li>
+        <li>Plantillas</li><li>Publicar páginas en GitHub Pages</li><li>Tema claro y oscuro</li><li>Teclado para todo</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="precio">
+      <h2 id="precio">Precio</h2>
+      <table>
+        <thead><tr><th scope="col">Plan</th><th scope="col">Precio</th><th scope="col">Incluye</th></tr></thead>
+        <tbody><tr><td>Telar</td><td class="precio">0&nbsp;€</td><td>Todo. Sin planes, sin créditos, sin pruebas que caducan.</td></tr></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="faq">
+      <h2 id="faq">Preguntas</h2>
+      <details><summary>¿Puedo traer mis notas de otra app?</summary><p>Sí, si son Markdown: una carpeta o un .zip. Las carpetas se convierten en páginas anidadas, el frontmatter en propiedades y los [[enlaces]] siguen funcionando. Importar exportaciones con tablas en CSV todavía no está.</p></details>
+      <details><summary>¿Dónde están mis datos?</summary><p>En tu navegador y, si lo conectas, en tu repositorio de GitHub. Telar no tiene servidor propio.</p></details>
+      <details><summary>¿Funciona en el móvil?</summary><p>Sí, como app instalable desde el navegador. No está en las tiendas de apps.</p></details>
+      <details><summary>¿Qué pasa si edito en dos sitios a la vez?</summary><p>Los cambios se combinan. Si chocan en la misma línea, se guarda una copia de conflicto para que elijas.</p></details>
+      <details><summary>¿Tiene inteligencia artificial?</summary><p>No.</p></details>
+      <details><summary>¿Cuánto cuesta?</summary><p>Nada. El repositorio de GitHub también es gratis.</p></details>
+    </section>
+
+    <section class="final" aria-labelledby="final">
+      <h2 id="final">Empieza con una página en blanco</h2>
+      <a class="btn" href="./">Abrir Telar</a>
+    </section>
+  </main>
+  <footer>Telar es un proyecto personal. Tus notas son tuyas: Markdown en tu dispositivo y en tu repositorio.</footer>
+</div>
+</body>
+</html>
