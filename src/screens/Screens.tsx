@@ -1,7 +1,7 @@
 // Pantallas pequeñas: S01, inicio, S18, S19, S22, S23, S24/S25 y las que aún son esqueleto (S08, S17, S21).
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, CalendarDays, Clock, Download, FilePlus2, FileStack, Hash, Inbox, LayoutGrid, Network, Plus, RotateCcw, Trash2, GitBranch, Monitor, Moon, Sun, Globe } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock, Download, FilePlus2, FileStack, Hash, Inbox, LayoutGrid, Network, Plus, RotateCcw, Trash2, Monitor, Moon, Sun, Globe } from 'lucide-react';
 import { db, type Pagina } from '../data/db';
 import { abrirDiaria, borrarDefinitivo, borrarEspacio, crearEspacio, crearPagina, exportarZip, reindexarEspacio, renombrarEspacio, restaurar, vaciarPapelera } from '../data/repo';
 import { Button, Input, Pill } from '../ui/base';
@@ -11,6 +11,7 @@ import { cn } from '../ui/cn';
 import { useEstado, type Tema } from '../lib/estado';
 import { href, ir } from '../lib/router';
 import Shell from '../shell/Shell';
+import { GitHubAjustes } from './GitHubAjustes';
 
 const Titulo = ({ children, sub }: { children: ReactNode; sub?: ReactNode }) => (
   <div className="mb-6"><h1 className="text-h1">{children}</h1>{sub && <p className="mt-1 text-sm text-text-muted">{sub}</p>}</div>
@@ -66,7 +67,7 @@ export function Espacios() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ejemplos} onChange={(e) => setEjemplos(e.target.checked)} className="size-4 accent-(--accent)" /> Incluir páginas de ejemplo</label>
         <Button variant="primary" loading={creando} icon={<Plus className="size-4" />}>Crear espacio</Button>
       </form>
-      <p className="mt-6 text-center text-xs text-text-muted">Tus notas se guardan en este navegador. La sincronización con GitHub se configura en Ajustes.</p>
+      <p className="mt-6 text-center text-xs text-text-muted">Tus notas se guardan en este navegador. ¿Ya usas la app en otro dispositivo? <a className="text-accent underline" href="#/ajustes">Conecta GitHub</a> y se bajarán solas.</p>
     </main>
   );
 }
@@ -216,12 +217,9 @@ export function Papelera({ esp }: { esp: string }) {
 export function Ajustes({ esp }: { esp?: string }) {
   const { tema, setTema } = useEstado();
   const espacio = useLiveQuery(() => (esp ? db.espacios.get(esp) : undefined), [esp]);
-  const gh = useLiveQuery(() => db.ajustes.get('github'), []);
   const toast = useToast();
   const [borrar, setBorrar] = useState(false);
   const temas: { v: Tema; l: string; i: ReactNode }[] = [{ v: 'claro', l: 'Claro', i: <Sun /> }, { v: 'oscuro', l: 'Oscuro', i: <Moon /> }, { v: 'sistema', l: 'Sistema', i: <Monitor /> }];
-  const ghv = (gh?.valor ?? {}) as { repo?: string; publico?: string; dispositivo?: string };
-  const guardarGh = (k: string, v: string) => db.ajustes.put({ clave: 'github', valor: { ...ghv, [k]: v } });
 
   const contenido = (
     <Pagina_>
@@ -249,15 +247,7 @@ export function Ajustes({ esp }: { esp?: string }) {
           <p className="mt-2 text-xs text-text-muted">El .zip tiene la misma estructura de carpetas que tendrá tu repositorio: puedes abrirlo con cualquier editor de Markdown.</p>
         </section>
       )}
-      <section className="border-t border-border py-6">
-        <h2 className="mb-1 flex items-center gap-2 font-medium"><GitBranch className="size-4" /> Sincronización con GitHub</h2>
-        <p className="mb-4 text-sm text-text-muted">Se activa en el siguiente paso de la construcción. Puedes dejar los datos preparados; el token se pedirá entonces y solo se guardará en este dispositivo.</p>
-        <div className="grid max-w-xl gap-3 sm:grid-cols-2">
-          <Input label="Repositorio de datos (privado)" placeholder="usuario/notas-datos" defaultValue={ghv.repo} onBlur={(e) => guardarGh('repo', e.target.value.trim())} hint="Formato usuario/repositorio" />
-          <Input label="Repositorio para publicar (público)" placeholder="usuario/notas-publicadas" defaultValue={ghv.publico} onBlur={(e) => guardarGh('publico', e.target.value.trim())} />
-          <Input label="Nombre de este dispositivo" placeholder="portátil" defaultValue={ghv.dispositivo} onBlur={(e) => guardarGh('dispositivo', e.target.value.trim())} hint="Aparece en los mensajes de los commits" />
-        </div>
-      </section>
+      <GitHubAjustes />
       <section className="border-t border-border py-6">
         <h2 className="mb-1 flex items-center gap-2 font-medium"><Globe className="size-4" /> Importar</h2>
         <p className="text-sm text-text-muted">Importar una bóveda de Obsidian o una exportación de Notion llegará más adelante (están en la lista de funciones «importantes»).</p>

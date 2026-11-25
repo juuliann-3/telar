@@ -1,7 +1,7 @@
 import { parse, stringify } from 'yaml';
 
 /** Claves del frontmatter que gestiona la app (no son propiedades del usuario). */
-export const INTERNAS = ['id', 'icono', 'orden', 'plantilla', 'diaria', 'favorita', 'papelera', 'creado'] as const;
+export const INTERNAS = ['id', 'icono', 'orden', 'plantilla', 'diaria', 'favorita', 'papelera', 'creado', 'titulo', 'titulo_original', 'padre'] as const;
 
 export interface ArchivoMd {
   meta: Record<string, unknown>;

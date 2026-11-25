@@ -29,7 +29,7 @@ export async function borrarEspacio(id: ID) {
 }
 
 /* ---------------- Índices derivados ---------------- */
-async function indexar(p: Pagina) {
+export async function indexar(p: Pagina) {
   await db.enlaces.where('origenId').equals(p.id).delete();
   await db.etiquetas.where('paginaId').equals(p.id).delete();
   if (p.enPapeleraEn) { busqueda.quitar(p); return; }
@@ -284,8 +284,9 @@ export async function abrirDiaria(espacioId: ID, fecha = fechaISO()): Promise<Pa
 }
 
 /* ---------------- Archivos (formato del repo) ---------------- */
-export function archivoDe(p: Pagina): string {
+export function archivoDe(p: Pagina, tituloEnMeta?: string): string {
   const meta: Record<string, unknown> = { id: p.id };
+  if (tituloEnMeta) meta.titulo = tituloEnMeta;
   if (p.icono) meta.icono = p.icono;
   if (p.orden) meta.orden = p.orden;
   if (p.esPlantilla) meta.plantilla = true;
@@ -323,17 +324,44 @@ export function calcularRutas(espacioId: ID, ps: Pagina[]): Map<ID, string> {
   return rutas;
 }
 
-export async function archivosEspacio(espacioId: ID): Promise<{ ruta: string; texto: string }[]> {
+export interface ArchivoLocal { ruta: string; texto: string; paginaId?: ID; espacioId: ID | '' }
+
+/** Texto de cada archivo del espacio, con la ruta que tendrá en el repo. */
+export async function archivosEspacio(espacioId: ID): Promise<ArchivoLocal[]> {
   const e = await db.espacios.get(espacioId);
   const ps = await db.paginas.where('espacioId').equals(espacioId).toArray();
   const rutas = calcularRutas(espacioId, ps);
-  const out = ps.map((p) => {
-    let texto = archivoDe(p);
-    if (p.enPapeleraEn) texto = escribirMd({ id: p.id, papelera: new Date(p.enPapeleraEn).toISOString(), titulo_original: p.titulo }, p.cuerpo);
-    return { ruta: rutas.get(p.id)!, texto };
+  const out: ArchivoLocal[] = ps.map((p) => {
+    const ruta = rutas.get(p.id)!;
+    let texto: string;
+    if (p.enPapeleraEn) {
+      texto = escribirMd({ id: p.id, papelera: new Date(p.enPapeleraEn).toISOString(), titulo_original: p.titulo, padre: p.padreId ?? undefined }, p.cuerpo);
+    } else {
+      const base = ruta.slice(ruta.lastIndexOf('/') + 1, -3);
+      // si el nombre de archivo no coincide con el título (caracteres prohibidos, duplicado), el título va en el frontmatter
+      texto = archivoDe(p, !p.fechaDiaria && base !== p.titulo ? p.titulo : undefined);
+    }
+    return { ruta, texto, paginaId: p.id, espacioId };
   });
-  out.push({ ruta: `espacios/${espacioId}/espacio.json`, texto: JSON.stringify({ nombre: e?.nombre, ajustes: e?.ajustes }, null, 2) + '\n' });
+  out.push({ ruta: `espacios/${espacioId}/espacio.json`, texto: JSON.stringify({ nombre: e?.nombre, ajustes: e?.ajustes }, null, 2) + '\n', espacioId });
   return out;
+}
+
+/** Todos los archivos que la app gestiona en el repo de datos. */
+export async function archivosTodos(): Promise<ArchivoLocal[]> {
+  const es = await db.espacios.toArray();
+  const out: ArchivoLocal[] = [];
+  for (const e of es) out.push(...(await archivosEspacio(e.id)));
+  out.push({ ruta: '.app/config.json', texto: JSON.stringify({ formato: 1, espacios: es.map((e) => ({ id: e.id, nombre: e.nombre })) }, null, 2) + '\n', espacioId: '' });
+  const pub = (await db.ajustes.get('publicaciones'))?.valor ?? [];
+  out.push({ ruta: '.app/publicaciones.json', texto: JSON.stringify(pub, null, 2) + '\n', espacioId: '' });
+  return out;
+}
+
+/** Guarda una página que viene de la sincronización (sin tocar actualizadoEn) y reindexa. */
+export async function ponerPagina(p: Pagina) {
+  await db.paginas.put(p);
+  await indexar(p);
 }
 
 export async function exportarZip(espacioId: ID): Promise<Blob> {

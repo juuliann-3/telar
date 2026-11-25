@@ -14,6 +14,7 @@ import { actual, useEstado } from '../lib/estado';
 import { href, ir, useRuta } from '../lib/router';
 import { Tree } from './Tree';
 import { Buscador, Comandos } from './Palettes';
+import { SyncIndicator } from './SyncIndicator';
 
 function NavLink({ to, icon, label, activo, kbd, onClick }: { to?: string; icon: ReactNode; label: string; activo?: boolean; kbd?: string; onClick?: () => void }) {
   const cls = cn('flex h-7 w-full items-center gap-2 rounded-sm px-2 text-sm text-text-muted hover:bg-surface-hover hover:text-text [&_svg]:size-4', activo && 'bg-surface-active font-medium text-text');
@@ -96,6 +97,7 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
             { label: 'Ajustes', icon: <Settings />, onSelect: () => ir({ s: 'ajustes', esp }) },
           ]}
         />
+        <SyncIndicator esp={esp} />
         <Tooltip content={<>Plegar barra <Kbd>Ctrl \</Kbd></>}>
           <IconButton label="Plegar barra lateral" onClick={alternarBarra}><PanelLeft /></IconButton>
         </Tooltip>

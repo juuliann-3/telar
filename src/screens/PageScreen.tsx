@@ -4,13 +4,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Copy, Download, FileStack, Link2, MoreHorizontal, PanelRight, Plus, RotateCcw, Share2, Smile, Star, Trash2, X } from 'lucide-react';
 import { db, type Pagina } from '../data/db';
 import { actualizarPagina, aPapelera, archivoDe, borrarDefinitivo, crearPagina, duplicarPagina, guardarCuerpo, renombrarPagina, restaurar, aplicarVariables } from '../data/repo';
-import { Button, IconButton, Kbd, Pill, Tooltip } from '../ui/base';
-import { Dialog, Menu, Popover, useToast } from '../ui/overlays';
+import { Button, IconButton, Pill, Tooltip } from '../ui/base';
+import { Menu, Popover, useToast } from '../ui/overlays';
 import { EmptyState } from '../ui/db';
 import { useEstado } from '../lib/estado';
 import { href, ir } from '../lib/router';
 import Shell from '../shell/Shell';
 import { PanelPagina } from './PanelPagina';
+import { Compartir } from './Compartir';
 import { nombreArchivo } from '../data/text';
 
 const Editor = lazy(() => import('../editor/Editor'));
@@ -223,11 +224,7 @@ export default function PageScreen({ esp, id }: { esp: string; id: string }) {
           </Suspense>
         </div>
       </article>
-      <Dialog open={compartir} onOpenChange={setCompartir} title="Publicar en la web" description="Generará una página de solo lectura con su propio enlace."
-        footer={<Button variant="primary" onClick={() => setCompartir(false)}>Entendido</Button>}>
-        <p className="text-sm">Publicar sube la página como HTML a tu repositorio público <code className="rounded-xs bg-surface px-1">notas-publicadas</code>. Se activa cuando conectes GitHub en <a className="text-accent underline" href={href({ s: 'ajustes', esp })}>Ajustes</a>, en el siguiente paso de la construcción.</p>
-        <p className="mt-3 text-xs text-text-muted">Mientras tanto puedes descargarla como Markdown desde el menú <Kbd>⋯</Kbd>.</p>
-      </Dialog>
+      <Compartir p={p} open={compartir} onOpenChange={setCompartir} />
     </Shell>
   );
 }

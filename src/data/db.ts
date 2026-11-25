@@ -50,11 +50,13 @@ export interface Etiqueta {
   paginaId: ID;
 }
 
+/** Instantánea de la última sincronización: qué había en el repo y con qué contenido. */
 export interface ArchivoSync {
   ruta: string;
-  espacioId: ID;
+  espacioId: ID | '';
   paginaId?: ID;
-  sha: string | null;
+  sha: string;
+  base: string; // texto tal como quedó en el repo (base de la fusión a tres bandas)
 }
 
 export interface Ajuste { clave: string; valor: unknown }
@@ -80,4 +82,5 @@ export class NotasDB extends Dexie {
   }
 }
 
-export const db = new NotasDB();
+// El nombre se puede cambiar en los tests para simular dos dispositivos.
+export const db = new NotasDB((globalThis as { __NOTAS_DB__?: string }).__NOTAS_DB__ ?? 'notas-hibrida');

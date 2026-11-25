@@ -3,6 +3,7 @@ import { TooltipProvider } from './ui/base';
 import { ToastProvider } from './ui/overlays';
 import { aplicarTema, useEstado } from './lib/estado';
 import { useRuta } from './lib/router';
+import { useAutoSync } from './sync/auto';
 import PageScreen from './screens/PageScreen';
 import { Ajustes, CalendarioPendiente, Diario, Espacios, Etiquetas, GrafoPendiente, Inicio, Papelera, Plantillas, PublicadaPendiente } from './screens/Screens';
 
@@ -11,6 +12,7 @@ const DesignPage = lazy(() => import('./design/DesignPage'));
 export default function App() {
   const ruta = useRuta();
   const tema = useEstado((s) => s.tema);
+  useAutoSync();
   useEffect(() => {
     aplicarTema(tema);
     const mq = matchMedia('(prefers-color-scheme: dark)');
