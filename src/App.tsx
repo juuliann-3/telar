@@ -1,15 +1,44 @@
+import { lazy, Suspense, useEffect } from 'react';
 import { TooltipProvider } from './ui/base';
 import { ToastProvider } from './ui/overlays';
-import DesignPage from './design/DesignPage';
+import { aplicarTema, useEstado } from './lib/estado';
+import { useRuta } from './lib/router';
+import PageScreen from './screens/PageScreen';
+import { Ajustes, CalendarioPendiente, Diario, Espacios, Etiquetas, GrafoPendiente, Inicio, Papelera, Plantillas, PublicadaPendiente } from './screens/Screens';
 
-// De momento la app solo tiene la página del sistema de diseño (#/design).
-// /replica-build añadirá el enrutado y las pantallas S01-S25.
+const DesignPage = lazy(() => import('./design/DesignPage'));
+
 export default function App() {
+  const ruta = useRuta();
+  const tema = useEstado((s) => s.tema);
+  useEffect(() => {
+    aplicarTema(tema);
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const f = () => aplicarTema(useEstado.getState().tema);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, [tema]);
+  // que el navegador no borre los datos locales por falta de espacio
+  useEffect(() => { navigator.storage?.persist?.(); }, []);
+
+  let pantalla;
+  switch (ruta.s) {
+    case 'espacios': pantalla = <Espacios />; break;
+    case 'inicio': pantalla = <Inicio esp={ruta.esp} />; break;
+    case 'pagina': pantalla = <PageScreen esp={ruta.esp} id={ruta.id} />; break;
+    case 'diario': pantalla = <Diario esp={ruta.esp} fecha={ruta.fecha} />; break;
+    case 'plantillas': pantalla = <Plantillas esp={ruta.esp} />; break;
+    case 'etiquetas': pantalla = <Etiquetas esp={ruta.esp} tag={ruta.tag} />; break;
+    case 'papelera': pantalla = <Papelera esp={ruta.esp} />; break;
+    case 'ajustes': pantalla = <Ajustes esp={ruta.esp} />; break;
+    case 'grafo': pantalla = <GrafoPendiente esp={ruta.esp} />; break;
+    case 'calendario': pantalla = <CalendarioPendiente esp={ruta.esp} />; break;
+    case 'publicada': pantalla = <PublicadaPendiente />; break;
+    case 'design': pantalla = <Suspense fallback={null}><DesignPage /></Suspense>; break;
+  }
   return (
     <TooltipProvider>
-      <ToastProvider>
-        <DesignPage />
-      </ToastProvider>
+      <ToastProvider>{pantalla}</ToastProvider>
     </TooltipProvider>
   );
 }

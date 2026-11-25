@@ -1,0 +1,51 @@
+import MiniSearch from 'minisearch';
+import type { ID, Pagina } from './db';
+import { normalizar } from './text';
+
+interface Doc { id: ID; espacioId: ID; titulo: string; cuerpo: string; tags: string }
+
+/** Índice de texto completo en memoria, por espacio. Se construye al abrir el espacio y se actualiza al guardar. */
+class Busqueda {
+  private indices = new Map<ID, MiniSearch<Doc>>();
+
+  private nuevo() {
+    return new MiniSearch<Doc>({
+      fields: ['titulo', 'cuerpo', 'tags'],
+      storeFields: ['titulo'],
+      processTerm: (t) => normalizar(t) || null,
+      searchOptions: { boost: { titulo: 3, tags: 2 }, prefix: true, fuzzy: 0.15, combineWith: 'AND' },
+    });
+  }
+
+  private doc(p: Pagina): Doc {
+    const tags = Array.isArray(p.propiedades.tags) ? (p.propiedades.tags as unknown[]).join(' ') : '';
+    return { id: p.id, espacioId: p.espacioId, titulo: p.titulo, cuerpo: p.cuerpo.replace(/[#*_`>[\]|]/g, ' '), tags };
+  }
+
+  construir(espacioId: ID, ps: Pagina[]) {
+    const ms = this.nuevo();
+    ms.addAll(ps.filter((p) => !p.enPapeleraEn).map((p) => this.doc(p)));
+    this.indices.set(espacioId, ms);
+  }
+
+  tiene(espacioId: ID) { return this.indices.has(espacioId); }
+
+  poner(p: Pagina) {
+    const ms = this.indices.get(p.espacioId);
+    if (!ms) return;
+    if (ms.has(p.id)) ms.replace(this.doc(p)); else ms.add(this.doc(p));
+  }
+
+  quitar(p: Pagina) {
+    const ms = this.indices.get(p.espacioId);
+    if (ms?.has(p.id)) ms.discard(p.id);
+  }
+
+  buscar(espacioId: ID, q: string, limite = 30): { id: ID; titulo: string; score: number }[] {
+    const ms = this.indices.get(espacioId);
+    if (!ms || !q.trim()) return [];
+    return ms.search(q).slice(0, limite).map((r) => ({ id: r.id as ID, titulo: r.titulo as string, score: r.score }));
+  }
+}
+
+export const busqueda = new Busqueda();
