@@ -92,18 +92,18 @@ export function DatePicker({ value, onChange, today = new Date() }: { value?: st
         <IconButton size="sm" label="Mes anterior" onClick={() => setCur(new Date(cur.getFullYear(), cur.getMonth() - 1, 1))}><ChevronLeft /></IconButton>
         <IconButton size="sm" label="Mes siguiente" onClick={() => setCur(new Date(cur.getFullYear(), cur.getMonth() + 1, 1))}><ChevronRight /></IconButton>
       </div>
-      <div role="grid" className="grid grid-cols-7 gap-0.5 text-center">
-        {DIAS.map((d) => <span key={d} className="py-1 text-xs text-text-muted">{d}</span>)}
+      <div className="grid grid-cols-7 gap-0.5 text-center" role="group" aria-label="Días del mes">
+        {DIAS.map((d) => <span key={d} aria-hidden className="py-1 text-xs text-text-muted">{d}</span>)}
         {days.map((d) => {
           const k = iso(d);
           const out = d.getMonth() !== cur.getMonth();
           return (
             <button
               key={k}
-              role="gridcell"
-              aria-selected={k === value}
+              aria-pressed={k === value}
               aria-current={k === iso(today) ? 'date' : undefined}
               onClick={() => onChange?.(k)}
+              aria-label={d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
               className={cn(
                 'h-8 rounded-sm tabular-nums hover:bg-surface-hover',
                 out && 'text-text-muted',

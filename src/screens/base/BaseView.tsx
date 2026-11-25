@@ -363,16 +363,17 @@ export default function BaseView({ baseId, embebida }: { baseId: string; embebid
         <a href={`#/w/${base.espacioId}/p/${base.id}`} className="mb-1 inline-flex items-center gap-1.5 text-base font-semibold">{base.icono} {base.titulo || 'Sin título'}</a>
       )}
       <div className="flex flex-wrap items-center gap-1 border-b border-border">
-        <div role="tablist" aria-label="Vistas" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+        <div role="tablist" aria-label="Vistas" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
           {def.vistas.map((v) => (
             <button key={v.id} role="tab" aria-selected={v.id === vista.id} onClick={() => setVistaId(v.id)}
               className={cn('-mb-px flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm [&_svg]:size-4', v.id === vista.id ? 'border-text font-medium text-text' : 'border-transparent text-text-muted hover:text-text')}>
               {iconoVista[v.tipo]}{v.nombre}
             </button>
           ))}
-          <Menu trigger={<IconButton size="sm" label="Añadir vista"><Plus /></IconButton>}
-            items={(Object.keys(NOMBRE_VISTA) as TipoVista[]).map((t) => ({ label: NOMBRE_VISTA[t], icon: iconoVista[t], onSelect: async () => { const id = await anadirVista(base.id, t); setVistaId(id); toast({ kind: 'success', text: `Vista ${NOMBRE_VISTA[t].toLowerCase()} creada` }); } }))} />
         </div>
+        <Menu trigger={<IconButton size="sm" label="Añadir vista"><Plus /></IconButton>}
+            items={(Object.keys(NOMBRE_VISTA) as TipoVista[]).map((t) => ({ label: NOMBRE_VISTA[t], icon: iconoVista[t], onSelect: async () => { const id = await anadirVista(base.id, t); setVistaId(id); toast({ kind: 'success', text: `Vista ${NOMBRE_VISTA[t].toLowerCase()} creada` }); } }))} />
+        <span className="flex-1" />
         <div className="flex items-center gap-0.5 py-1">
           <Filtros base={base} vista={vista} props={def.propiedades} />
           <Ordenar base={base} vista={vista} props={def.propiedades} />

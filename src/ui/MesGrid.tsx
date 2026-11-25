@@ -61,19 +61,23 @@ export function MesGrid({ mes, eventos, onAbrir, onMover, onCrear, onDia, maxPor
         {DIAS.map((d) => <div role="columnheader" key={d} className="px-2 py-1.5">{d}</div>)}
       </div>
       <div className="grid grid-cols-7">
-        {dias.map((d, i) => {
+        {[0, 1, 2, 3, 4, 5].map((sem) => (
+        <div role="row" key={sem} className="contents">
+        {dias.slice(sem * 7, sem * 7 + 7).map((d, j) => {
+          const i = sem * 7 + j;
           const k = fechaISO(d);
           const evs = porDia.get(k) ?? [];
           const fuera = d.getMonth() !== mes.cur.getMonth();
           const ver = expandido === k ? evs : evs.slice(0, maxPorDia);
           return (
             <div
-              key={k} role="gridcell" aria-label={d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+              key={k} role="gridcell"
               onDragOver={(e) => { if (arr && onMover) { e.preventDefault(); setSobre(k); } }}
               onDragLeave={() => setSobre((s) => (s === k ? null : s))}
               onDrop={(e) => { e.preventDefault(); if (arr && onMover && arr.fecha !== k) onMover(arr, k); setArr(null); setSobre(null); }}
-              className={cn('group min-h-24 border-b border-r border-border p-1 lg:min-h-28', i % 7 === 6 && 'border-r-0', i >= 35 && 'border-b-0', i % 7 >= 5 && 'bg-surface/60', fuera && 'text-text-muted', sobre === k && 'bg-accent-soft')}
+              className={cn('group relative min-h-24 border-b border-r border-border p-1 lg:min-h-28', i % 7 === 6 && 'border-r-0', i >= 35 && 'border-b-0', i % 7 >= 5 && 'bg-surface/60', fuera && 'text-text-muted', sobre === k && 'bg-accent-soft')}
             >
+              <span className="sr-only">{d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
               <div className="mb-1 flex items-center justify-between">
                 <button onClick={() => onDia?.(k)} disabled={!onDia} aria-label={onDia ? `Abrir nota del ${d.getDate()}` : undefined}
                   className={cn('flex size-6 items-center justify-center rounded-pill text-xs tabular-nums', onDia && 'hover:bg-surface-hover', k === hoy && 'bg-accent font-semibold text-on-accent hover:bg-accent-hover')}>
@@ -99,6 +103,8 @@ export function MesGrid({ mes, eventos, onAbrir, onMover, onCrear, onDia, maxPor
             </div>
           );
         })}
+        </div>
+        ))}
       </div>
     </div>
   );

@@ -51,6 +51,7 @@ export default function Editor({ pagina, onCambio, editable = true }: Props) {
       dictionary: { ...es, placeholders: { ...es.placeholders, default: 'Escribe, o pulsa «/» para insertar un bloque', emptyDocument: 'Escribe, o pulsa «/» para insertar un bloque' } },
       initialContent: mdBloques(pagina.cuerpo) as never,
       trailingBlock: true,
+      domAttributes: { editor: { 'aria-label': `Contenido de «${pagina.titulo || 'Sin título'}»` } },
     },
     [pagina.id],
   ) as Ed;
@@ -63,6 +64,39 @@ export default function Editor({ pagina, onCambio, editable = true }: Props) {
   }, [pagina.cuerpo, editor]);
 
   const timer = useRef<number | undefined>(undefined);
+  const claveBorrador = `borrador:${pagina.id}`;
+  /** Copia síncrona en localStorage: si la pestaña se cierra o recarga antes de guardar en IndexedDB, no se pierde nada. */
+  const guardarBorrador = () => {
+    try { localStorage.setItem(claveBorrador, JSON.stringify({ md: bloquesMd(editor.document as unknown as Bloque[]), t: Date.now() })); } catch { /* sin espacio */ }
+  };
+  // al abrir: si quedó un borrador sin guardar de la última vez, se recupera
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(claveBorrador);
+      if (!raw) return;
+      const b = JSON.parse(raw) as { md: string; t: number };
+      if (b.md !== pagina.cuerpo && b.t > pagina.actualizadoEn) {
+        ultimo.current = b.md;
+        editor.replaceBlocks(editor.document, mdBloques(b.md) as never);
+        onCambio(b.md);
+      }
+      localStorage.removeItem(claveBorrador);
+    } catch { /* borrador ilegible */ }
+  }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
+  // al ocultar o cerrar la pestaña: guardar ya
+  useEffect(() => {
+    const ya = () => {
+      if (!timer.current) return;
+      clearTimeout(timer.current); timer.current = undefined;
+      const md = bloquesMd(editor.document as unknown as Bloque[]);
+      if (md !== ultimo.current) { guardarBorrador(); ultimo.current = md; onCambio(md); }
+    };
+    const vis = () => { if (document.visibilityState === 'hidden') ya(); };
+    addEventListener('pagehide', ya);
+    document.addEventListener('visibilitychange', vis);
+    return () => { removeEventListener('pagehide', ya); document.removeEventListener('visibilitychange', vis); };
+  }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Si el usuario escribe «[[Página]]» a mano (sin el menú), se convierte en enlace en el bloque actual. */
   const convertirEscritos = () => {
     const block = editor.getTextCursorPosition().block as unknown as Bloque;
@@ -83,11 +117,14 @@ export default function Editor({ pagina, onCambio, editable = true }: Props) {
 
   const guardar = () => {
     convertirEscritos();
+    guardarBorrador();
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
+      timer.current = undefined;
       const md = bloquesMd(editor.document as unknown as Bloque[]);
       ultimo.current = md;
       onCambio(md);
+      try { localStorage.removeItem(claveBorrador); } catch { /* */ }
     }, 400);
   };
   // guardar lo pendiente al cambiar de página o cerrar

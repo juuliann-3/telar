@@ -111,8 +111,9 @@ export function Celda({ baseId, def, p, className, align, enTabla }: { baseId: s
   return (
     <PopoverP.Root open={open} onOpenChange={setOpen}>
       <PopoverP.Trigger asChild>
-        <button className={cn('flex min-h-8 w-full min-w-0 items-center px-2 text-left text-sm hover:bg-surface-hover focus-visible:outline-offset-[-2px]', def.tipo === 'numero' && enTabla && 'justify-end', className)}
-          aria-label={`${def.nombre}: ${v === undefined ? 'vacío' : Array.isArray(v) ? v.join(', ') : String(v)}. Editar`}>
+        <button className={cn('relative flex min-h-8 w-full min-w-0 items-center px-2 text-left text-sm hover:bg-surface-hover focus-visible:outline-offset-[-2px]', def.tipo === 'numero' && enTabla && 'justify-end', className)}
+>
+          <span className="sr-only">{def.nombre}: </span>
           <ValorVista def={def} v={v} />
         </button>
       </PopoverP.Trigger>

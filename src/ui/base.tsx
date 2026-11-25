@@ -218,6 +218,9 @@ const pillCls: Record<PillColor, string> = {
   pink: 'bg-tag-pink-bg text-tag-pink-text',
   red: 'bg-tag-red-bg text-tag-red-text',
 };
+/** Texto plano de unos hijos de React (para etiquetas accesibles). */
+const textoDe = (n: ReactNode): string => (typeof n === 'string' || typeof n === 'number' ? String(n) : Array.isArray(n) ? n.map(textoDe).join('') : '');
+
 export function Pill({ color = 'gray', children, onRemove, shape = 'rounded' }: { color?: PillColor; children: ReactNode; onRemove?: () => void; shape?: 'rounded' | 'pill' }) {
   return (
     <span
@@ -229,7 +232,7 @@ export function Pill({ color = 'gray', children, onRemove, shape = 'rounded' }: 
     >
       <span className="truncate">{children}</span>
       {onRemove && (
-        <button aria-label={`Quitar ${typeof children === 'string' ? children : ''}`} onClick={onRemove} className="-mr-0.5 rounded-xs opacity-70 hover:opacity-100">
+        <button aria-label={`Quitar ${textoDe(children).replace(/\s+/g, ' ').trim()}`} onClick={onRemove} className="-mr-0.5 rounded-xs opacity-70 hover:opacity-100">
           <X className="size-3" />
         </button>
       )}

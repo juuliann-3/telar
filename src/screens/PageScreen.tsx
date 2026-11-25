@@ -7,7 +7,7 @@ import { actualizarPagina, aPapelera, archivoDe, borrarDefinitivo, crearPagina, 
 import { Button, IconButton, Pill, Tooltip } from '../ui/base';
 import { Menu, Popover, useToast } from '../ui/overlays';
 import { EmptyState } from '../ui/db';
-import { useEstado } from '../lib/estado';
+import { bufferTitulo, useEstado } from '../lib/estado';
 import { href, ir } from '../lib/router';
 import Shell from '../shell/Shell';
 import { PanelPagina } from './PanelPagina';
@@ -18,7 +18,7 @@ import { fechaISO } from '../data/text';
 import { abrirDiaria } from '../data/repo';
 import { nombreArchivo } from '../data/text';
 
-const Editor = lazy(() => import('../editor/Editor'));
+import Editor from '../editor/Editor';
 const BaseView = lazy(() => import('./base/BaseView'));
 
 const EMOJIS = '📄📝📌📎📚📖🗂️🗓️📅✅☑️⭐💡🔥🚀🎯🧠🧪📐🧮💻🛠️⚙️🌐🏠🎓💼🎨🎵🎮🏃🍳🌱✈️🧳💬❤️🙏🌙☀️'.match(/\p{Extended_Pictographic}️?/gu)!;
@@ -54,6 +54,19 @@ function Migas({ p, todas }: { p: Pagina; todas: Pagina[] }) {
   );
 }
 
+/** Pasa el foco del título al editor. Si el editor aún se está cargando, el título se suelta igualmente
+ *  (para que lo que se escriba no acabe en él) y el foco llega en cuanto el editor aparece. */
+function enfocarEditor(titulo: HTMLElement) {
+  titulo.blur();
+  const t0 = performance.now();
+  const intentar = () => {
+    const ed = document.querySelector<HTMLElement>('.editor-notas [contenteditable="true"]');
+    if (ed) { ed.focus(); return; }
+    if (performance.now() - t0 < 5000) requestAnimationFrame(intentar);
+  };
+  intentar();
+}
+
 function Titulo({ p }: { p: Pagina }) {
   const [v, setV] = useState(p.titulo);
   const toast = useToast();
@@ -64,7 +77,14 @@ function Titulo({ p }: { p: Pagina }) {
     if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
   }, [v]);
   // página nueva: el foco va al título
-  useEffect(() => { if (!p.titulo && !p.cuerpo && Date.now() - p.creadoEn < 3000) ref.current?.focus(); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!p.titulo && !p.cuerpo && Date.now() - p.creadoEn < 4000) {
+      const tecleado = bufferTitulo.tomar();
+      if (tecleado) setV(tecleado);
+      const el = ref.current;
+      if (el) { el.focus(); requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length)); }
+    } else bufferTitulo.parar();
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const confirmar = async () => {
     if (v.trim() === p.titulo) return;
     const n = await renombrarPagina(p.id, v);
@@ -79,7 +99,7 @@ function Titulo({ p }: { p: Pagina }) {
       onChange={(e) => setV(e.target.value.replace(/\n/g, ''))}
       onBlur={confirmar}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') { e.preventDefault(); confirmar(); (document.querySelector('.editor-notas [contenteditable]') as HTMLElement | null)?.focus(); }
+        if (e.key === 'Enter') { e.preventDefault(); confirmar(); enfocarEditor(e.currentTarget); }
         if (e.key === 'Escape') { setV(p.titulo); (e.target as HTMLTextAreaElement).blur(); }
       }}
       placeholder="Sin título"

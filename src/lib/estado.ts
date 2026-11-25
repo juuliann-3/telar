@@ -41,3 +41,26 @@ export const useEstado = create<Estado>((set) => ({
 
 /** Espacio activo, para piezas que viven dentro del editor (enlaces). */
 export const actual = { espacioId: '' };
+
+/** Mientras se crea una página (operación asíncrona), las teclas que se pulsan se guardan aquí
+ *  y el título las recoge al aparecer, para no perder las primeras letras. */
+export const bufferTitulo = {
+  activo: false,
+  texto: '',
+  quitar: null as null | (() => void),
+  empezar() {
+    this.parar();
+    this.activo = true; this.texto = '';
+    const f = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1) { this.texto += e.key; e.preventDefault(); }
+      else if (e.key === 'Backspace') { this.texto = this.texto.slice(0, -1); e.preventDefault(); }
+    };
+    addEventListener('keydown', f, true);
+    this.quitar = () => removeEventListener('keydown', f, true);
+    setTimeout(() => this.parar(), 4000); // por si nunca aparece el título
+  },
+  /** Devuelve lo tecleado y deja de capturar. */
+  tomar(): string { const t = this.texto; this.parar(); return t; },
+  parar() { this.quitar?.(); this.quitar = null; this.activo = false; this.texto = ''; },
+};

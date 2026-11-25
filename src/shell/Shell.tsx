@@ -10,7 +10,7 @@ import { busqueda } from '../data/search';
 import { cn } from '../ui/cn';
 import { IconButton, Kbd, Tooltip } from '../ui/base';
 import { Menu } from '../ui/overlays';
-import { actual, useEstado } from '../lib/estado';
+import { actual, bufferTitulo, useEstado } from '../lib/estado';
 import { href, ir, useRuta } from '../lib/router';
 import { Tree } from './Tree';
 import { Buscador, Comandos } from './Palettes';
@@ -58,7 +58,7 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
       else if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); setBuscador(true); }
       else if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); setComandos(true); }
       else if (mod && e.key === '\\') { e.preventDefault(); alternarBarra(); }
-      else if (e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); crearPagina({ espacioId: esp }).then((p) => ir({ s: 'pagina', esp, id: p.id })); }
+      else if (e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); bufferTitulo.empezar(); crearPagina({ espacioId: esp }).then((p) => ir({ s: 'pagina', esp, id: p.id })); }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
@@ -85,7 +85,7 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
   const movil = typeof innerWidth === 'number' && innerWidth < 900;
   const cerrarSiMovil = () => { if (movil && barraAbierta) alternarBarra(); };
 
-  const nueva = async () => { const p = await crearPagina({ espacioId: esp }); ir({ s: 'pagina', esp, id: p.id }); cerrarSiMovil(); };
+  const nueva = async () => { bufferTitulo.empezar(); const p = await crearPagina({ espacioId: esp }); ir({ s: 'pagina', esp, id: p.id }); cerrarSiMovil(); };
   const hoy = async () => { const p = await abrirDiaria(esp); ir({ s: 'pagina', esp, id: p.id }); cerrarSiMovil(); };
 
   const sidebar = (

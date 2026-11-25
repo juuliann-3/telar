@@ -1,5 +1,5 @@
 // S15 Registro abierto como página (panel lateral) y propiedades tipadas de un registro.
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import * as DialogP from '@radix-ui/react-dialog';
 import { Maximize2, Trash2, X } from 'lucide-react';
@@ -12,7 +12,7 @@ import { href } from '../../lib/router';
 import { iconoTipo } from './iconos';
 import { Celda } from './Celda';
 
-const Editor = lazy(() => import('../../editor/Editor'));
+import Editor from '../../editor/Editor';
 
 export function RegistroProps({ base, p }: { base: Pagina; p: Pagina }) {
   const props = base.base?.propiedades ?? [];

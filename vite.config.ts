@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, type Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // Política de seguridad solo en producción (en desarrollo Vite inyecta scripts en línea).
 // connect-src limita la red a la propia app y a la API de GitHub: el token no puede ir a otro sitio.
@@ -14,5 +15,23 @@ const csp: Plugin = {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), csp],
+  plugins: [
+    react(), tailwindcss(), csp,
+    // Service worker: guarda toda la app (incluido el editor, que se carga aparte) para que funcione sin conexión
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'script-defer',
+      includeAssets: ['favicon.svg'],
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, navigateFallback: 'index.html', cleanupOutdatedCaches: true },
+      manifest: {
+        name: 'Notas', short_name: 'Notas', description: 'Notas en Markdown con páginas, enlaces, bases de datos y calendario',
+        lang: 'es', start_url: './', scope: './', display: 'standalone', background_color: '#ffffff', theme_color: '#2b59c3',
+        icons: [
+          { src: 'icono-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icono-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
 })
