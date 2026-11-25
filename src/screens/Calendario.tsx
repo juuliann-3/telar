@@ -23,7 +23,7 @@ export default function Calendario({ esp }: { esp: string }) {
   const [ocultas, setOcultas] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(`cal-ocultas:${esp}`) ?? '[]')); } catch { return new Set(); } });
   const [estrecho, setEstrecho] = useState(() => innerWidth < 640);
   useEffect(() => { const f = () => setEstrecho(innerWidth < 640); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
-  useEffect(() => { document.title = 'Calendario · Notas'; }, []);
+  useEffect(() => { document.title = 'Calendario · Telar'; }, []);
   useEffect(() => { try { localStorage.setItem(`cal-ocultas:${esp}`, JSON.stringify([...ocultas])); } catch { /* */ } }, [ocultas, esp]);
 
   const vivas = (ps ?? []).filter((p) => !p.enPapeleraEn);

@@ -224,7 +224,7 @@ export function Tree({ espacioId, paginas, actualId, onNavegar }: { espacioId: I
         }} />
       {raiz.length === 0 ? (
         <button onClick={() => nueva(null)} className="w-full rounded-sm px-2 py-3 text-left text-sm text-text-muted hover:bg-surface-hover">
-          Aún no hay páginas. <span className="text-accent">Crea la primera</span>
+          Todavía está en blanco. <span className="text-accent">Crea la primera página</span>
         </button>
       ) : (
         <ul ref={lista} role="tree" aria-label="Páginas" onDragOver={(e) => arrastrando && e.preventDefault()}>

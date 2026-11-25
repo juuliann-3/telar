@@ -79,7 +79,7 @@ export function crearGitHubFalso(opts: { vacio?: boolean; publico?: boolean } = 
     return json(404, { message: `Ruta falsa no implementada: ${metodo} ${ruta}` });
   };
 
-  /** Acceso directo al repo, como si alguien editara desde la web de GitHub u Obsidian. */
+  /** Acceso directo al repo, como si alguien editara desde la web de GitHub u otro editor. */
   const archivos = () => (cabeza ? new Map([...arboles.get(commits.get(cabeza)!.arbol)!].map(([p, s]) => [p, blobs.get(s)!])) : new Map<string, string>());
   const editarExterno = (cambios: Record<string, string | null>, mensaje = 'edición externa') => ponerCommit(new Map(Object.entries(cambios)), mensaje);
   const historial = () => { const out: string[] = []; let c = cabeza; while (c) { out.push(commits.get(c)!.mensaje); c = commits.get(c)!.padre; } return out; };

@@ -103,15 +103,15 @@ test.describe('F05 grafo', () => {
 });
 
 test.describe('F15 importar', () => {
-  test('F15-E1 importar una carpeta de Obsidian', async ({ page }) => {
+  test('F15-E1 importar una carpeta de Markdown', async ({ page }) => {
     await page.goto('/#/ajustes');
     const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
     const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'boveda-')), 'Mi boveda'); // (Playwright se cuelga subiendo carpetas con tildes en la ruta)
-    fs.mkdirSync(path.join(dir, '.obsidian'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '.editor'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'Inicio.md'), '---\ntags: [hub]\n---\nVer [[Proyecto]]');
-    fs.writeFileSync(path.join(dir, 'Proyecto.md'), 'Hola desde Obsidian');
+    fs.writeFileSync(path.join(dir, 'Proyecto.md'), 'Hola desde otro editor');
     fs.writeFileSync(path.join(dir, 'foto.png'), Buffer.from([137, 80]));
-    fs.writeFileSync(path.join(dir, '.obsidian', 'app.json'), '{}');
+    fs.writeFileSync(path.join(dir, '.editor', 'app.json'), '{}');
     await page.getByLabel('Carpeta para importar').setInputFiles(dir);
     await expect(page.getByRole('dialog', { name: 'Importación terminada' })).toBeVisible();
     await expect(page.getByText(/2.*notas importadas/)).toBeVisible();

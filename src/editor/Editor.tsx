@@ -48,7 +48,7 @@ export default function Editor({ pagina, onCambio, editable = true }: Props) {
   const editor = useCreateBlockNote(
     {
       schema,
-      dictionary: { ...es, placeholders: { ...es.placeholders, default: 'Escribe, o pulsa «/» para insertar un bloque', emptyDocument: 'Escribe, o pulsa «/» para insertar un bloque' } },
+      dictionary: { ...es, placeholders: { ...es.placeholders, default: 'Escribe, o pulsa «/» para añadir un bloque', emptyDocument: 'Empieza a escribir. Con «/» añades listas, avisos o una base' } },
       initialContent: mdBloques(pagina.cuerpo) as never,
       trailingBlock: true,
       domAttributes: { editor: { 'aria-label': `Contenido de «${pagina.titulo || 'Sin título'}»` } },

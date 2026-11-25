@@ -148,7 +148,7 @@ export function CommandPalette({ open, onOpenChange, items, placeholder, onSelec
           </div>
           <CommandList listId={listId} items={items} query={q} activeIndex={keys.active} onActiveChange={keys.setActive}
             onSelect={(i) => { onSelect(i); close(); }} footerCreate={create} onCreate={() => { onCreate?.(q.trim()); close(); }}
-            empty="Nada coincide. Prueba con otra palabra." />
+            empty="No hay nada con ese nombre. Prueba con otra palabra." />
           <div className="flex gap-4 border-t border-border px-4 py-2 text-xs text-text-muted">
             <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> moverse</span>
             <span><Kbd>↵</Kbd> abrir</span>

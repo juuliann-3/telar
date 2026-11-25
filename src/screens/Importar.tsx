@@ -1,4 +1,4 @@
-// S25 Importar: carpeta de Obsidian (escritorio) o .zip (también en móvil).
+// S25 Importar: carpeta de Markdown (escritorio) o .zip (también en móvil).
 import { useRef, useState } from 'react';
 import { FileArchive, FolderOpen, Upload } from 'lucide-react';
 import { importarBoveda, leerZip, type ArchivoImport, type InformeImport } from '../data/importar';
@@ -49,7 +49,7 @@ export function Importar() {
   return (
     <section className="border-t border-border py-6" aria-labelledby="imp-h">
       <h2 id="imp-h" className="mb-1 flex items-center gap-2 font-medium"><Upload className="size-4" /> Importar</h2>
-      <p className="mb-4 text-sm text-text-muted">Trae una bóveda de Obsidian (o cualquier carpeta de Markdown) a un espacio nuevo. Las carpetas se convierten en páginas anidadas, el frontmatter en propiedades y los <code className="rounded-xs bg-surface px-1">[[enlaces]]</code> siguen funcionando. También sirve para el .zip que exporta esta app.</p>
+      <p className="mb-4 text-sm text-text-muted">Trae cualquier carpeta de Markdown a un espacio nuevo. Las carpetas se convierten en páginas anidadas, el frontmatter en propiedades y los <code className="rounded-xs bg-surface px-1">[[enlaces]]</code> siguen funcionando. También sirve para el .zip que exporta esta app.</p>
       <div className="flex flex-wrap gap-2">
         <Button icon={<FolderOpen className="size-4" />} onClick={() => carpeta.current?.click()} loading={!!trabajando}>Elegir carpeta</Button>
         <Button icon={<FileArchive className="size-4" />} onClick={() => zip.current?.click()} disabled={!!trabajando}>Elegir .zip</Button>
@@ -68,7 +68,7 @@ export function Importar() {
               <li><strong>{informe.paginas}</strong> notas importadas{informe.carpetas ? `, y ${informe.carpetas} carpeta(s) convertidas en página` : ''}.</li>
               {informe.plantillas > 0 && <li>{informe.plantillas} plantilla(s).</li>}
               {informe.diarias > 0 && <li>{informe.diarias} nota(s) diaria(s), visibles en el calendario.</li>}
-              {informe.ocultos > 0 && <li className="text-text-muted">{informe.ocultos} archivo(s) de configuración ignorados (.obsidian, .trash…).</li>}
+              {informe.ocultos > 0 && <li className="text-text-muted">{informe.ocultos} archivo(s) de configuración ignorados (carpetas ocultas como .trash o .git).</li>}
             </ul>
             {informe.omitidos.length > 0 && (
               <details>

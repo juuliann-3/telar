@@ -45,8 +45,8 @@ export async function renderizar(md: string, slugPorTitulo: Map<string, string>)
   return String(f);
 }
 
-const CSS = `:root{--bg:#fff;--surface:#f7f7f5;--border:#e6e5e1;--text:#1f1f1d;--muted:#5f5e5a;--accent:#2b59c3}
-@media (prefers-color-scheme:dark){:root{--bg:#1b1b1d;--surface:#222225;--border:#36363b;--text:#e9e9e6;--muted:#a8a8a3;--accent:#7fa4ff}}
+const CSS = `:root{--bg:#fff;--surface:#f7f7f5;--border:#e6e5e1;--text:#1f1f1d;--muted:#5f5e5a;--accent:#0b6b6b}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1d;--surface:#222225;--border:#36363b;--text:#e9e9e6;--muted:#a8a8a3;--accent:#5fd0c7}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:720px;margin:0 auto;padding:64px 20px 96px}h1.t{font-size:40px;line-height:1.2;letter-spacing:-.01em;margin:8px 0 4px}
 .icono{font-size:48px;line-height:1}.meta{color:var(--muted);font-size:14px;margin-bottom:32px}

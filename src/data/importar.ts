@@ -1,6 +1,6 @@
-// S25 Importar una bóveda de Obsidian (carpeta de .md) o un .zip (también el que exporta esta app).
+// S25 Importar una bóveda (carpeta de .md) o un .zip (también el que exporta esta app).
 // Carpetas → páginas anidadas; frontmatter → propiedades; los [[enlaces]] siguen funcionando porque
-// el título de cada página es el nombre de su archivo, igual que en Obsidian.
+// el título de cada página es el nombre de su archivo, como en cualquier editor de Markdown.
 import { ulid } from 'ulid';
 import { db, type Espacio, type ID, type Pagina } from './db';
 import { leerMd, INTERNAS } from './frontmatter';
@@ -16,7 +16,7 @@ const esCarpetaDiario = (c: string) => /^(_diario|daily|daily notes|diario|diari
 
 export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | { ruta: string; binario: true }[], archivosNoTexto: string[] = []): Promise<InformeImport> {
   const todos = entrada as ArchivoImport[];
-  // 1. limpiar rutas: barras, carpeta raíz común, ocultos (.obsidian, .trash, .git)
+  // 1. limpiar rutas: barras, carpeta raíz común, ocultos (cualquier carpeta o archivo que empiece por punto: configuración del editor, .trash, .git)
   const limpia = (r: string) => r.replace(/\\/g, '/').replace(/^\/+/, '');
   let rutas = todos.map((a) => ({ ...a, ruta: limpia(a.ruta) }));
   archivosNoTexto = archivosNoTexto.map(limpia);
@@ -100,7 +100,7 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
     }
     if (m && m !== p) p.padreId = m.id;
   }
-  // orden alfabético entre hermanas (las carpetas primero, como en Obsidian)
+  // orden alfabético entre hermanas (las carpetas primero, como en un explorador de archivos)
   const porPadre = new Map<string, Pagina[]>();
   for (const p of paginas.values()) porPadre.set(p.padreId ?? '', [...(porPadre.get(p.padreId ?? '') ?? []), p]);
   for (const hs of porPadre.values()) {

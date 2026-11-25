@@ -82,7 +82,7 @@ export function Buscador({ esp }: { esp: ID }) {
           </div>
           <CommandList listId={listId} items={items} query="" activeIndex={keys.active} onActiveChange={keys.setActive}
             onSelect={(i) => abrir(i.id)} footerCreate={crearTxt} onCreate={crear}
-            empty={q.trim() ? 'Nada coincide. Prueba con otra palabra o crea la página.' : 'Aún no hay páginas.'} />
+            empty={q.trim() ? 'No hay nada con ese nombre. Puedes crear la página con ese título.' : 'Todavía no hay páginas.'} />
           <div className="flex flex-wrap gap-4 border-t border-border px-4 py-2 text-xs text-text-muted">
             <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> moverse</span><span><Kbd>↵</Kbd> abrir</span><span><Kbd>Ctrl P</Kbd> comandos</span>
           </div>

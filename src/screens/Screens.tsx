@@ -38,17 +38,17 @@ export function Espacios() {
   const [ejemplos, setEjemplos] = useState(true);
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { document.title = 'Espacios · Notas'; }, []);
+  useEffect(() => { document.title = 'Telar'; }, []);
   const crear = async () => {
     setCreando(true); setError('');
     try { const e = await crearEspacio(nombre || 'Mis notas', ejemplos); ir({ s: 'inicio', esp: e.id }); }
-    catch { setError('No se pudo crear el espacio. ¿El navegador permite guardar datos en este sitio?'); }
+    catch { setError('No se pudo crear el espacio: el navegador no deja guardar datos en esta web. Revisa los permisos del sitio.'); }
     finally { setCreando(false); }
   };
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
-      <h1 className="text-h1">Tus espacios</h1>
-      <p className="mt-1 text-sm text-text-muted">Cada espacio es una carpeta de notas independiente.</p>
+      <h1 className="text-h1">Telar</h1>
+      <p className="mt-1 text-sm text-text-muted">Notas enlazadas y tablas en tus propios archivos. Cada espacio es una carpeta aparte.</p>
       {espacios === undefined ? <div className="mt-6 h-24 animate-pulse rounded-lg bg-surface" /> : espacios.length > 0 && (
         <ul className="mt-6 overflow-hidden rounded-lg border border-border">
           {espacios.map((e) => (
@@ -68,7 +68,7 @@ export function Espacios() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ejemplos} onChange={(e) => setEjemplos(e.target.checked)} className="size-4 accent-(--accent)" /> Incluir páginas de ejemplo</label>
         <Button variant="primary" loading={creando} icon={<Plus className="size-4" />}>Crear espacio</Button>
       </form>
-      <p className="mt-6 text-center text-xs text-text-muted">Tus notas se guardan en este navegador. ¿Ya usas la app en otro dispositivo? <a className="text-accent underline" href="#/ajustes">Conecta GitHub</a> y se bajarán solas. ¿Vienes de Obsidian? <a className="text-accent underline" href="#/ajustes">Importa tu bóveda</a>.</p>
+      <p className="mt-6 text-center text-xs text-text-muted">Todo se guarda en este dispositivo y funciona sin conexión. ¿Lo usas en otro sitio? <a className="text-accent underline" href="#/ajustes">Conecta GitHub</a> y tus notas llegarán solas. ¿Tienes notas en Markdown? <a className="text-accent underline" href="#/ajustes">Tráelas</a>.</p>
     </main>
   );
 }
@@ -77,7 +77,7 @@ export function Espacios() {
 export function Inicio({ esp }: { esp: string }) {
   const ps = useLiveQuery(() => db.paginas.where('espacioId').equals(esp).toArray(), [esp]);
   const espacio = useLiveQuery(() => db.espacios.get(esp), [esp]);
-  useEffect(() => { document.title = `${espacio?.nombre ?? 'Inicio'} · Notas`; }, [espacio]);
+  useEffect(() => { document.title = `${espacio?.nombre ?? 'Inicio'} · Telar`; }, [espacio]);
   const vivas = (ps ?? []).filter((p) => !p.enPapeleraEn && !p.esPlantilla);
   const recientes = [...vivas].sort((a, b) => (b.vistaEn ?? b.actualizadoEn) - (a.vistaEn ?? a.actualizadoEn)).slice(0, 12);
   const nueva = async () => { const p = await crearPagina({ espacioId: esp }); ir({ s: 'pagina', esp, id: p.id }); };

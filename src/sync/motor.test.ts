@@ -152,17 +152,17 @@ describe('sincronización con GitHub', () => {
     expect([...gh.archivos().keys()]).toContain(`espacios/${esp}/Tirar.md`);
   });
 
-  it('archivo creado fuera de la app (web de GitHub u Obsidian) se importa y recibe id', async () => {
+  it('archivo creado fuera de la app (web de GitHub u otro editor) se importa y recibe id', async () => {
     const gh = crearGitHubFalso();
     const a = await dispositivo(gh);
     const esp = await espacioCon(a);
     await a.sync();
-    await gh.editarExterno({ [`espacios/${esp}/Desde Obsidian.md`]: '---\ntags: [externo]\n---\n\nHola [[Otra]]\n' });
+    await gh.editarExterno({ [`espacios/${esp}/Desde fuera.md`]: '---\ntags: [externo]\n---\n\nHola [[Otra]]\n' });
     await a.sync();
-    const p = await a.pag('Desde Obsidian');
+    const p = await a.pag('Desde fuera');
     expect(p?.cuerpo).toBe('Hola [[Otra]]');
     expect(p?.propiedades).toEqual({ tags: ['externo'] });
-    expect(gh.archivos().get(`espacios/${esp}/Desde Obsidian.md`)).toContain(`id: ${p!.id}`);
+    expect(gh.archivos().get(`espacios/${esp}/Desde fuera.md`)).toContain(`id: ${p!.id}`);
   });
 
   it('si otro sube justo entre medias, se vuelve a bajar y reintenta sin perder nada', async () => {

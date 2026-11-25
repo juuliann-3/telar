@@ -24,8 +24,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg'],
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, navigateFallback: 'index.html', cleanupOutdatedCaches: true },
       manifest: {
-        name: 'Notas', short_name: 'Notas', description: 'Notas en Markdown con páginas, enlaces, bases de datos y calendario',
-        lang: 'es', start_url: './', scope: './', display: 'standalone', background_color: '#ffffff', theme_color: '#2b59c3',
+        name: 'Telar', short_name: 'Telar', description: 'Notas enlazadas y bases de datos sobre tus propios archivos Markdown, también sin conexión',
+        lang: 'es', start_url: './', scope: './', display: 'standalone', background_color: '#ffffff', theme_color: '#0b6b6b',
         icons: [
           { src: 'icono-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icono-512.png', sizes: '512x512', type: 'image/png' },

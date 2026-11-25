@@ -193,7 +193,7 @@ export default function PageScreen({ esp, id }: { esp: string; id: string }) {
   const toast = useToast();
   const [compartir, setCompartir] = useState(false);
 
-  useEffect(() => { if (p) { actualizarPagina(p.id, { vistaEn: Date.now() }); document.title = `${p.titulo || 'Sin título'} · Notas`; } }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p) { actualizarPagina(p.id, { vistaEn: Date.now() }); document.title = `${p.titulo || 'Sin título'} · Telar`; } }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (p === undefined) return <Shell esp={esp}><div className="mx-auto max-w-(--layout-content) px-5 pt-16 md:px-24"><div className="h-12 w-2/3 animate-pulse rounded-md bg-surface" /><div className="mt-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-4 animate-pulse rounded-xs bg-surface" />)}</div></div></Shell>;
   if (p === null || p.espacioId !== esp) {

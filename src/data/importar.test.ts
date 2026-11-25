@@ -9,7 +9,7 @@ beforeEach(async () => { await db.delete(); await db.open(); });
 
 const pag = async (t: string) => (await db.paginas.toArray()).find((p) => p.titulo === t)!;
 
-describe('importar bóveda de Obsidian', () => {
+describe('importar carpeta de Markdown', () => {
   it('carpetas, notas de carpeta, frontmatter, ocultos y adjuntos', async () => {
     const inf = await importarBoveda('Mi bóveda', [
       { ruta: 'Boveda/Inicio.md', texto: '---\ntags: [hub]\naliases: [Home]\n---\nVer [[Proyecto A]] y [[Lectura]]' },
@@ -19,8 +19,8 @@ describe('importar bóveda de Obsidian', () => {
       { ruta: 'Boveda/Libros/Lectura.md', texto: 'libro' },
       { ruta: 'Boveda/Daily/2026-11-20.md', texto: 'diario' },
       { ruta: 'Boveda/Templates/Reunión.md', texto: '{{fecha}}' },
-      { ruta: 'Boveda/.obsidian/app.json', texto: '{}' },
-    ], ['Boveda/adjuntos/foto.png', 'Boveda/.obsidian/workspace']);
+      { ruta: 'Boveda/.editor/app.json', texto: '{}' },
+    ], ['Boveda/adjuntos/foto.png', 'Boveda/.editor/workspace']);
     expect(inf).toMatchObject({ paginas: 7, carpetas: 1, plantillas: 1, diarias: 1, ocultos: 2 });
     expect(inf.omitidos).toEqual(['adjuntos/foto.png']);
     const proyectos = await pag('Proyectos');

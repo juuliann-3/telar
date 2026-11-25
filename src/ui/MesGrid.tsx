@@ -150,7 +150,7 @@ export function AgendaMes({ mes, eventos, onAbrir, onDia }: Pick<Props, 'mes' | 
   const y = mes.cur.getFullYear(), m = mes.cur.getMonth();
   const delMes = eventos.filter((e) => e.fecha.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const dias = [...new Set(delMes.map((e) => e.fecha))];
-  if (!dias.length) return <p className="py-8 text-center text-sm text-text-muted">Nada con fecha este mes.</p>;
+  if (!dias.length) return <p className="py-8 text-center text-sm text-text-muted">Este mes no tiene nada con fecha.</p>;
   return (
     <ol className="flex flex-col gap-3">
       {dias.map((k) => (

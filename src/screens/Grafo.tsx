@@ -21,7 +21,7 @@ export default function Grafo({ esp }: { esp: string }) {
   const [q, setQ] = useState('');
   const [lista, setLista] = useState(false);
   useEffect(() => { try { localStorage.setItem(`grafo:${esp}`, JSON.stringify(opc)); } catch { /* */ } }, [opc, esp]);
-  useEffect(() => { document.title = 'Grafo · Notas'; }, []);
+  useEffect(() => { document.title = 'Grafo · Telar'; }, []);
 
   const g = useMemo(() => (paginas && enlaces ? construirGrafo(paginas, enlaces, opc) : null), [paginas, enlaces, opc]);
   const abrir = useCallback(async (n: Nodo) => {
