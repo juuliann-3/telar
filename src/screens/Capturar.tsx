@@ -8,6 +8,8 @@ import { abrirDiaria, capturar, espacioPorDefecto } from '../data/repo';
 import { href, ir } from '../lib/router';
 import { Button, Kbd } from '../ui/base';
 
+const BORRADOR = 'borrador:captura';
+
 function useEspacio(esp?: string) {
   const [id, setId] = useState<string | null | undefined>(esp);
   useEffect(() => { if (!esp) espacioPorDefecto().then(setId); else setId(esp); }, [esp]);
@@ -26,14 +28,18 @@ export function Hoy() {
 export default function Capturar({ esp: espRuta }: { esp?: string }) {
   const esp = useEspacio(espRuta);
   const espacio = useLiveQuery(() => (esp ? db.espacios.get(esp) : undefined), [esp]);
-  const [texto, setTexto] = useState('');
+  // borrador en localStorage: si se recarga o se cierra sin guardar, el texto sigue ahí
+  const [texto, setTextoEstado] = useState(() => { try { return localStorage.getItem(BORRADOR) ?? ''; } catch { return ''; } });
+  const setTexto = (t: string) => { setTextoEstado(t); try { if (t) localStorage.setItem(BORRADOR, t); else localStorage.removeItem(BORRADOR); } catch { /* sin espacio */ } };
+  const guardando = useRef(false); // un doble clic no apunta dos veces
   const [guardado, setGuardado] = useState<{ hora: string; id: string } | null>(null);
   const [error, setError] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { document.title = 'Apuntar · Telar'; }, []);
 
   const guardar = async () => {
-    if (!esp || !texto.trim()) return;
+    if (!esp || !texto.trim() || guardando.current) return;
+    guardando.current = true;
     try {
       const d = await capturar(esp, texto);
       if (!d) return;
@@ -42,7 +48,7 @@ export default function Capturar({ esp: espRuta }: { esp?: string }) {
       ref.current?.focus();
     } catch {
       setError('No se pudo guardar. El texto sigue aquí; inténtalo otra vez.');
-    }
+    } finally { guardando.current = false; }
   };
 
   if (esp === null) {

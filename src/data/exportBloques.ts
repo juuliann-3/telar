@@ -203,7 +203,14 @@ export function convertirExportBloques(entrada: ArchivoImport[]): { archivos: Ar
 
   // 3. cada .md → .md de Telar
   let registros = 0;
-  const conMd = new Set<string>(); // «carpeta|título» de las filas que ya tienen su .md
+  // filas del CSV por título, en orden: si dos filas se llaman igual, cada .md se queda con la siguiente libre
+  const colas = new Map<Base, Map<string, string[][]>>();
+  for (const b of bases.values()) {
+    const m = new Map<string, string[][]>();
+    for (const f of b.filas) { const k = normalizar(f[0] ?? ''); m.set(k, [...(m.get(k) ?? []), f]); }
+    colas.set(b, m);
+  }
+  const usadas = new Map<Base, Map<string, number>>(); // cuántas filas de cada título tienen ya su .md
   const out: ArchivoImport[] = [];
   for (const a of mds) {
     const limpia = limpiarRuta(a.ruta);
@@ -217,8 +224,10 @@ export function convertirExportBloques(entrada: ArchivoImport[]): { archivos: Ar
     if (base) {
       // fila de una base: propiedades desde el CSV (y si no está, desde el bloque «Columna: valor»)
       registros++;
-      conMd.add(`${carpeta}|${normalizar(titulo)}`);
-      const fila = base.filas.find((f) => normalizar(f[0] ?? '') === normalizar(titulo));
+      const cola = colas.get(base)!.get(normalizar(titulo)) ?? [];
+      const u = usadas.get(base) ?? new Map<string, number>(); usadas.set(base, u);
+      const n = u.get(normalizar(titulo)) ?? 0; u.set(normalizar(titulo), n + 1);
+      const fila = cola[n];
       const bloque = new Map<string, string>();
       let i = 0;
       while (i < lineas.length && !lineas[i].trim()) i++;
@@ -250,9 +259,12 @@ export function convertirExportBloques(entrada: ArchivoImport[]): { archivos: Ar
   for (const b of bases.values()) {
     const ruta = `${b.carpeta}.md`;
     if (!out.some((o) => o.ruta === ruta)) out.push({ ruta, texto: escribirMd({ titulo: b.titulo, base: b.def }, '') });
+    const vistas = new Map<string, number>();
     for (const f of b.filas) {
       const t = (f[0] ?? '').trim();
-      if (!t || conMd.has(`${b.carpeta}|${normalizar(t)}`)) continue;
+      const k = normalizar(t);
+      const i = (vistas.get(k) ?? 0) + 1; vistas.set(k, i);
+      if (!t || i <= (usadas.get(b)?.get(k) ?? 0)) continue; // esa fila ya tiene su .md
       const meta: Record<string, unknown> = { titulo: t };
       b.def.propiedades.forEach((p, j) => { const v = convertir(p.tipo, f[j + 1] ?? ''); if (v !== undefined && !(Array.isArray(v) && !v.length)) meta[p.clave] = v; });
       out.push({ ruta: `${b.carpeta}/${nombreSeguro(t)}.md`, texto: escribirMd(meta, '') });

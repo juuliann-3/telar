@@ -88,6 +88,7 @@ test.describe('Sin conexión (service worker)', () => {
 
 test.describe('Accesibilidad (axe, WCAG 2.1 AA) en cada pantalla', () => {
   test('A11Y pantallas principales', async ({ page }, info) => {
+    test.setTimeout(120_000); // 13 escaneos axe seguidos; con otros tests en paralelo pasa de 45 s
     const resultados: Record<string, unknown> = {};
     await page.goto('/');
     resultados.S01 = await axe(page, info, 'S01');

@@ -284,11 +284,20 @@ export async function enlazarMencion(origenId: ID, titulo: string) {
 }
 
 /* ---------------- Notas diarias y plantillas ---------------- */
-export async function abrirDiaria(espacioId: ID, fecha = fechaISO()): Promise<Pagina> {
-  const ya = (await db.paginas.where('[espacioId+fechaDiaria]').equals([espacioId, fecha]).toArray()).find((p) => !p.enPapeleraEn);
-  if (ya) return ya;
-  const e = await db.espacios.get(espacioId);
-  return crearPagina({ espacioId, titulo: fecha, fechaDiaria: fecha, plantillaId: e?.ajustes.plantillaDiariaId, cuerpo: e?.ajustes.plantillaDiariaId ? undefined : '' });
+// Una sola creación a la vez por día y espacio: dos llamadas seguidas (doble clic, dos capturas) comparten la misma nota.
+const diariasEnCurso = new Map<string, Promise<Pagina>>();
+export function abrirDiaria(espacioId: ID, fecha = fechaISO()): Promise<Pagina> {
+  const k = `${espacioId}|${fecha}`;
+  const enCurso = diariasEnCurso.get(k);
+  if (enCurso) return enCurso;
+  const p = (async () => {
+    const ya = (await db.paginas.where('[espacioId+fechaDiaria]').equals([espacioId, fecha]).toArray()).find((x) => !x.enPapeleraEn);
+    if (ya) return ya;
+    const e = await db.espacios.get(espacioId);
+    return crearPagina({ espacioId, titulo: fecha, fechaDiaria: fecha, plantillaId: e?.ajustes.plantillaDiariaId, cuerpo: e?.ajustes.plantillaDiariaId ? undefined : '' });
+  })().finally(() => diariasEnCurso.delete(k));
+  diariasEnCurso.set(k, p);
+  return p;
 }
 
 /* ---------------- F3 Captura rápida ---------------- */
@@ -297,11 +306,17 @@ export async function capturar(espacioId: ID, texto: string, cuando = new Date()
   const t = texto.trim();
   if (!t) return null;
   const d = await abrirDiaria(espacioId, fechaISO(cuando));
-  const actual = (await db.paginas.get(d.id))?.cuerpo ?? '';
   const hh = `${String(cuando.getHours()).padStart(2, '0')}:${String(cuando.getMinutes()).padStart(2, '0')}`;
   const linea = `- ${hh} ${t.split('\n').join('\n  ')}`;
-  const cuerpo = actual.trimEnd() ? `${actual.trimEnd()}\n${linea}\n` : `${linea}\n`;
-  await guardarCuerpo(d.id, cuerpo);
+  // leer y añadir en la misma transacción, para que dos capturas seguidas no se pisen
+  await db.transaction('rw', [db.paginas, db.enlaces, db.etiquetas], async () => {
+    const p = await db.paginas.get(d.id);
+    if (!p) return;
+    const actual = p.cuerpo.trimEnd();
+    const n = { ...p, cuerpo: actual ? `${actual}\n${linea}\n` : `${linea}\n`, actualizadoEn: ahora() };
+    await db.paginas.put(n);
+    await indexar(n);
+  });
   return (await db.paginas.get(d.id)) ?? null;
 }
 

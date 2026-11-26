@@ -28,7 +28,7 @@ export function Buscador({ esp }: { esp: ID }) {
   if (!q.trim()) {
     resultados = [...vivas].sort((a, b) => (b.vistaEn ?? b.actualizadoEn) - (a.vistaEn ?? a.actualizadoEn)).slice(0, 8);
   } else {
-    if (!busqueda.tiene(esp)) busqueda.construir(esp, vivas); // si se busca antes de que el índice en segundo plano esté listo
+    if (!busqueda.listo(esp)) busqueda.construir(esp, vivas); // si se busca antes de que el índice en segundo plano esté completo
     const porId = new Map(vivas.map((p) => [p.id, p]));
     const exactos = vivas.filter((p) => texto && p.tituloNorm.includes(normalizar(texto)));
     const hits = texto ? busqueda.buscar(esp, texto, 30).map((h) => porId.get(h.id)).filter((p): p is Pagina => !!p) : vivas;

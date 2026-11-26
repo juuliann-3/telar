@@ -271,12 +271,13 @@ function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
   const v = useVirtualizer({ count: virtual ? items.length : 0, getScrollElement: () => scrollEl, estimateSize: () => ALTO_FILA, overscan: 12, scrollMargin: margen, getItemKey: (i) => { const it = items[i]; return it.k === 'r' ? it.r.id : it.k === 'g' ? 'g:' + it.clave : 'n:' + (it.g.valor ?? '__sin'); } });
 
   const nuevaFila = (g: { valor: string | null }) => nuevo(propGrupo && g.valor !== null ? { [propGrupo.clave]: propGrupo.tipo === 'multiseleccion' ? [g.valor] : propGrupo.tipo === 'casilla' ? true : g.valor } : {});
-  const pintar = (it: ItemTabla, extra?: { ref?: (el: Element | null) => void; index?: number }) => {
+  const pintar = (it: ItemTabla, extra?: { ref?: (el: Element | null) => void; index?: number; fila?: number }) => {
     const dataIndex = extra?.index;
+    const ri = extra?.fila; // aria-rowindex en modo virtual: el lector de pantalla sabe en qué fila está de cuántas
     if (it.k === 'g') {
       const g = it.g;
       return (
-        <tr key={'g:' + it.clave} ref={extra?.ref} data-index={dataIndex} className="border-b border-border bg-surface/60">
+        <tr key={'g:' + it.clave} ref={extra?.ref} data-index={dataIndex} aria-rowindex={ri} className="border-b border-border bg-surface/60">
           <th scope="rowgroup" colSpan={cols.length + 2} className="p-0 text-left font-normal">
             <button onClick={() => alternar(it.clave)} aria-expanded={!it.plegado} className="flex h-9 w-full items-center gap-2 px-2 hover:bg-surface-hover">
               <ChevronRight className={cn('size-4 text-text-muted transition-transform', !it.plegado && 'rotate-90')} />
@@ -291,13 +292,13 @@ function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
     }
     if (it.k === 'n') {
       return (
-        <tr key={'n:' + (it.g.valor ?? '__sin')} ref={extra?.ref} data-index={dataIndex}><td colSpan={cols.length + 2} className="p-0"><button onClick={() => nuevaFila(it.g)} className="flex h-8 w-full items-center gap-1.5 px-2 text-left text-text-muted hover:bg-surface-hover"><Plus className="size-3.5" /> Nueva fila</button></td></tr>
+        <tr key={'n:' + (it.g.valor ?? '__sin')} ref={extra?.ref} data-index={dataIndex} aria-rowindex={ri}><td colSpan={cols.length + 2} className="p-0"><button onClick={() => nuevaFila(it.g)} className="flex h-8 w-full items-center gap-1.5 px-2 text-left text-text-muted hover:bg-surface-hover"><Plus className="size-3.5" /> Nueva fila</button></td></tr>
       );
     }
     const r = it.r;
     return (
       <ContextMenu key={r.id} items={[{ label: 'Abrir', onSelect: () => abrir(r.id) }, { separator: true }, { label: 'Mover a la papelera', danger: true, icon: <Trash2 />, onSelect: () => import('../../data/repo').then((m) => m.aPapelera(r.id)) }]}>
-        <tr ref={extra?.ref} data-index={dataIndex} className={cn('group border-b border-border hover:bg-surface/60', filaDe(r))}>
+        <tr ref={extra?.ref} data-index={dataIndex} aria-rowindex={ri} className={cn('group border-b border-border hover:bg-surface/60', filaDe(r))}>
           <td className="max-w-80 border-r border-border p-0">
             <button onClick={() => abrir(r.id)} className="flex min-h-8 w-full items-center gap-1.5 px-2 text-left font-medium hover:underline" aria-label={`Abrir ${r.titulo || 'Sin título'}`}>
               {r.icono && <span>{r.icono}</span>}<span className={cn('truncate', !r.titulo && 'italic text-text-muted')}>{r.titulo || 'Sin título'}</span>
@@ -323,7 +324,7 @@ function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
     cuerpo = (
       <tbody>
         {arriba > 0 && <tr aria-hidden style={{ height: arriba }}><td colSpan={cols.length + 2} /></tr>}
-        {vis.map((x) => pintar(items[x.index], { ref: v.measureElement, index: x.index }))}
+        {vis.map((x) => pintar(items[x.index], { ref: v.measureElement, index: x.index, fila: x.index + 2 }))}
         {abajo > 0 && <tr aria-hidden style={{ height: abajo }}><td colSpan={cols.length + 2} /></tr>}
       </tbody>
     );
@@ -331,9 +332,9 @@ function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
 
   return (
     <div className="overflow-x-auto">
-      <table ref={tablaRef} className="w-full min-w-max border-collapse text-sm" aria-rowcount={virtual ? regs.length + 1 : undefined}>
+      <table ref={tablaRef} className="w-full min-w-max border-collapse text-sm" aria-rowcount={virtual ? items.length + 2 : undefined}>
         <thead className={cn(virtual && 'sticky top-0 z-10 bg-bg')}>
-          <tr className="border-y border-border">
+          <tr className="border-y border-border" aria-rowindex={virtual ? 1 : undefined}>
             <th scope="col" className="min-w-56 border-r border-border p-0 text-left font-normal"><span className="flex h-8 items-center gap-1.5 px-2 text-text-muted"><span className="text-xs font-semibold">Aa</span> Título</span></th>
             {cols.map((c) => <th scope="col" key={c.clave} className="min-w-36 border-r border-border p-0 text-left"><CabeceraColumna base={base} def={c} /></th>)}
             <th scope="col" className="w-10 p-0"><NuevaPropiedad base={base} /></th>
@@ -341,7 +342,7 @@ function Tabla({ base, vista, props, regs, abrir, nuevo }: VP) {
         </thead>
         {cuerpo}
         <tfoot>
-          <tr className="group/pie border-t border-border">
+          <tr className="group/pie border-t border-border" aria-rowindex={virtual ? items.length + 2 : undefined}>
             <td className="border-r border-border p-0"><CeldaResumen base={base} vista={vista} clave={TITULO} regs={regs} /></td>
             {cols.map((c) => <td key={c.clave} className="border-r border-border p-0"><CeldaResumen base={base} vista={vista} def={c} clave={c.clave} regs={regs} /></td>)}
             <td />

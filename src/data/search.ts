@@ -7,6 +7,7 @@ interface Doc { id: ID; espacioId: ID; titulo: string; cuerpo: string; tags: str
 /** Índice de texto completo en memoria, por espacio. Se construye al abrir el espacio y se actualiza al guardar. */
 class Busqueda {
   private indices = new Map<ID, MiniSearch<Doc>>();
+  private listos = new Set<ID>();
 
   private nuevo() {
     return new MiniSearch<Doc>({
@@ -26,14 +27,29 @@ class Busqueda {
     const ms = this.nuevo();
     ms.addAll(ps.filter((p) => !p.enPapeleraEn).map((p) => this.doc(p)));
     this.indices.set(espacioId, ms);
+    this.listos.add(espacioId);
   }
 
   /** F2: construye por partes, cediendo el hilo entre bloques, para no frenar el arranque. */
+  //    Lo que se guarda mientras tanto entra por poner(); aquí se salta lo que ya esté (es más nuevo que la foto `ps`).
   async construirPorPartes(espacioId: ID, ps: Pagina[]) {
     const ms = this.nuevo();
+    this.listos.delete(espacioId);
     this.indices.set(espacioId, ms); // ya usable (parcial) mientras se llena
-    await ms.addAllAsync(ps.filter((p) => !p.enPapeleraEn).map((p) => this.doc(p)), { chunkSize: 50 });
+    const docs = ps.filter((p) => !p.enPapeleraEn);
+    for (let i = 0; i < docs.length; i += 50) {
+      if (this.indices.get(espacioId) !== ms) return; // otro índice lo sustituyó
+      for (const p of docs.slice(i, i + 50)) if (!ms.has(p.id) && !this.quitados.has(p.id)) ms.add(this.doc(p));
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    this.quitados.clear();
+    if (this.indices.get(espacioId) === ms) this.listos.add(espacioId);
   }
+
+  /** Índice completo (no a medio construir). */
+  listo(espacioId: ID) { return this.listos.has(espacioId); }
+  quitarEspacio(espacioId: ID) { this.indices.delete(espacioId); this.listos.delete(espacioId); }
+  private quitados = new Set<ID>();
 
   tiene(espacioId: ID) { return this.indices.has(espacioId); }
 
@@ -45,6 +61,7 @@ class Busqueda {
 
   quitar(p: Pagina) {
     const ms = this.indices.get(p.espacioId);
+    if (!this.listos.has(p.espacioId)) this.quitados.add(p.id); // que la construcción en curso no la vuelva a meter
     if (ms?.has(p.id)) ms.discard(p.id);
   }
 
