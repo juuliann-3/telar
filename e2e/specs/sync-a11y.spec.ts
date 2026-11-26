@@ -17,7 +17,9 @@ async function githubFalso(ctx: BrowserContext, datos: ReturnType<typeof crearGi
 }
 async function conectar(page: Page, token = 'token-bueno') {
   await page.getByLabel('Repositorio de datos (privado)').fill('julian/notas-datos'); await page.keyboard.press('Tab');
-  await page.getByLabel('Repositorio para publicar (público)').fill('julian/notas-publicadas'); await page.keyboard.press('Tab');
+  const pub = page.getByLabel('Repositorio para publicar (público)');
+  if (!(await pub.isVisible())) await page.getByText(/^Opcional: publicar páginas|^Cambiar repositorio/).click();
+  await pub.fill('julian/notas-publicadas'); await page.keyboard.press('Tab');
   await page.getByLabel(/Token/).fill(token);
   await page.getByRole('button', { name: /Conectar|Probar y sincronizar/ }).click();
 }
@@ -28,7 +30,7 @@ test.describe('Sincronización y publicación (GitHub simulado)', () => {
     const esp = await nuevoEspacio(page);
     await page.goto(`/#/w/${esp}/ajustes`);
     await conectar(page, 'malo');
-    await expect(page.getByRole('status').filter({ hasText: 'El token no es válido' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'GitHub no acepta el token' })).toBeVisible();
   });
 
   test('SYNC-E1 sin conexión: se avisa y al volver se sube', async ({ page, context }) => {

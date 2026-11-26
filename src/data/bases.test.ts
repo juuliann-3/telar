@@ -110,3 +110,21 @@ describe('resúmenes', () => {
     expect(b.resumir(undefined, b.TITULO, 'recuento', regs)).toBe('3');
   });
 });
+
+describe('F7 colores propios', () => {
+  it('cambia el color de una opción y colorea filas según la propiedad de la vista', async () => {
+    const base = await b.crearBase(esp, null, 'Tareas');
+    await b.colorearOpcion(base.id, 'estado', 'Hecho', 'pink');
+    const reg = await b.crearRegistro(base.id, { [b.TITULO]: 'Uno', estado: 'Hecho' });
+    const sin = await b.crearRegistro(base.id, { [b.TITULO]: 'Dos' });
+    const def = (await db.paginas.get(base.id))!.base!;
+    expect(b.colorOpcion(def.propiedades[0], 'Hecho')).toBe('pink');
+    const vista = { ...def.vistas[0], colorFilas: 'estado' };
+    expect(b.colorFila(def, vista, reg)).toBe('pink');
+    expect(b.colorFila(def, vista, sin)).toBeUndefined();
+    expect(b.colorFila(def, def.vistas[0], reg)).toBeUndefined();
+    // el color viaja en el frontmatter del repo
+    const files = await r.archivosEspacio(esp);
+    expect(files.find((f) => f.ruta.endsWith('/Tareas.md'))!.texto).toMatch(/color: pink/);
+  });
+});

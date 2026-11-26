@@ -7,7 +7,7 @@ import { actualizarPagina, aPapelera, archivoDe, borrarDefinitivo, crearPagina, 
 import { Button, IconButton, Pill, Tooltip } from '../ui/base';
 import { Menu, Popover, useToast } from '../ui/overlays';
 import { EmptyState } from '../ui/db';
-import { bufferTitulo, useEstado } from '../lib/estado';
+import { bufferTitulo, teclado, useEstado } from '../lib/estado';
 import { href, ir } from '../lib/router';
 import Shell from '../shell/Shell';
 import { PanelPagina } from './PanelPagina';
@@ -56,13 +56,19 @@ function Migas({ p, todas }: { p: Pagina; todas: Pagina[] }) {
 
 /** Pasa el foco del título al editor. Si el editor aún se está cargando, el título se suelta igualmente
  *  (para que lo que se escriba no acabe en él) y el foco llega en cuanto el editor aparece. */
-function enfocarEditor(titulo: HTMLElement) {
+function enfocarEditor(titulo: HTMLElement, conBuffer = false) {
   titulo.blur();
   const t0 = performance.now();
   const intentar = () => {
     const ed = document.querySelector<HTMLElement>('.editor-notas [contenteditable="true"]');
-    if (ed) { ed.focus(); return; }
+    if (ed && (!conBuffer || teclado.escribir)) {
+      ed.focus();
+      // lo que se tecleó para el cuerpo mientras cargaba: entra como si fuera a mano (así funcionan «- [] », «# »…)
+      if (conBuffer) { const t = bufferTitulo.tomarCuerpo(); if (t) teclado.escribir?.(t); }
+      return;
+    }
     if (performance.now() - t0 < 5000) requestAnimationFrame(intentar);
+    else if (conBuffer) bufferTitulo.parar();
   };
   intentar();
 }
@@ -79,10 +85,14 @@ function Titulo({ p }: { p: Pagina }) {
   // página nueva: el foco va al título
   useEffect(() => {
     if (!p.titulo && !p.cuerpo && Date.now() - p.creadoEn < 4000) {
-      const tecleado = bufferTitulo.tomar();
-      if (tecleado) setV(tecleado);
+      const { titulo, enter } = bufferTitulo.tomar();
+      if (titulo) setV(titulo);
       const el = ref.current;
-      if (el) { el.focus(); requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length)); }
+      if (enter) {
+        // ya se pulsó Enter en el título: guardarlo y seguir en el cuerpo
+        if (titulo.trim()) renombrarPagina(p.id, titulo);
+        if (el) enfocarEditor(el, true); else bufferTitulo.parar();
+      } else if (el) { el.focus(); requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length)); }
     } else bufferTitulo.parar();
   }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const confirmar = async () => {

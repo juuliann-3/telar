@@ -4,12 +4,17 @@ import { ToastProvider } from './ui/overlays';
 import { aplicarTema, useEstado } from './lib/estado';
 import { useRuta } from './lib/router';
 import { useAutoSync } from './sync/auto';
-import PageScreen from './screens/PageScreen';
-import Calendario from './screens/Calendario';
-import Grafo from './screens/Grafo';
+import { enReposo } from './lib/reposo';
+import Capturar, { Hoy } from './screens/Capturar';
 import { Ajustes, Diario, Espacios, Etiquetas, Inicio, Papelera, Plantillas, PublicadaPendiente } from './screens/Screens';
 
 const DesignPage = lazy(() => import('./design/DesignPage'));
+// F2: lo pesado (el editor de bloques, el grafo, el calendario) se carga aparte; la captura rápida y el inicio no lo esperan
+const cargarPagina = () => import('./screens/PageScreen');
+const PageScreen = lazy(cargarPagina);
+const Calendario = lazy(() => import('./screens/Calendario'));
+const Grafo = lazy(() => import('./screens/Grafo'));
+const Cargando = () => <div className="flex h-dvh items-center justify-center text-sm text-text-muted" role="status">Cargando…</div>;
 
 export default function App() {
   const ruta = useRuta();
@@ -24,6 +29,8 @@ export default function App() {
   }, [tema]);
   // que el navegador no borre los datos locales por falta de espacio
   useEffect(() => { navigator.storage?.persist?.(); }, []);
+  // con la primera pantalla ya pintada, se trae el editor en segundo plano para que abrir una página sea inmediato
+  useEffect(() => { enReposo(() => { cargarPagina(); }, 4000); }, []);
 
   let pantalla;
   switch (ruta.s) {
@@ -38,11 +45,13 @@ export default function App() {
     case 'grafo': pantalla = <Grafo esp={ruta.esp} />; break;
     case 'calendario': pantalla = <Calendario esp={ruta.esp} />; break;
     case 'publicada': pantalla = <PublicadaPendiente />; break;
+    case 'capturar': pantalla = <Capturar esp={ruta.esp} />; break;
+    case 'hoy': pantalla = <Hoy />; break;
     case 'design': pantalla = <Suspense fallback={null}><DesignPage /></Suspense>; break;
   }
   return (
     <TooltipProvider>
-      <ToastProvider>{pantalla}</ToastProvider>
+      <ToastProvider><Suspense fallback={<Cargando />}>{pantalla}</Suspense></ToastProvider>
     </TooltipProvider>
   );
 }

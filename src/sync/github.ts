@@ -108,7 +108,7 @@ export class GitHub {
   async inicializar() {
     await this.pedir('PUT', '/contents/README.md', {
       message: 'Inicia el repositorio de notas',
-      content: aBase64('# Notas\n\nRepositorio de datos de la app de notas. Cada página es un archivo Markdown dentro de `espacios/`.\n'),
+      content: aBase64('# Telar\n\nRepositorio de datos de Telar. Cada página es un archivo Markdown dentro de `espacios/`.\n'),
       branch: this.rama,
     });
   }

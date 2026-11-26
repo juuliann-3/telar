@@ -101,3 +101,21 @@ describe('datos de ejemplo', () => {
     expect((await db.enlaces.toArray()).length).toBe(antes);
   });
 });
+
+describe('F3 captura rápida', () => {
+  it('añade líneas con hora a la nota del día, sin pisar lo que había', async () => {
+    const d1 = new Date(2026, 10, 26, 9, 5);
+    const p = await r.capturar(esp, 'comprar pan', d1);
+    expect(p?.fechaDiaria).toBe('2026-11-26');
+    expect(p?.cuerpo).toBe('- 09:05 comprar pan\n');
+    const p2 = await r.capturar(esp, 'idea larga\nsegunda línea', new Date(2026, 10, 26, 18, 30));
+    expect(p2?.id).toBe(p?.id);
+    expect(p2?.cuerpo).toBe('- 09:05 comprar pan\n- 18:30 idea larga\n  segunda línea\n');
+    expect(await r.capturar(esp, '   ')).toBeNull();
+  });
+  it('recuerda el último espacio', async () => {
+    const otro = (await r.crearEspacio('Otro', false)).id;
+    await r.recordarEspacio(otro);
+    expect(await r.espacioPorDefecto()).toBe(otro);
+  });
+});

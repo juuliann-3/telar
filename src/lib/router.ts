@@ -13,12 +13,16 @@ export type Ruta =
   | { s: 'papelera'; esp: string }                      // S23
   | { s: 'ajustes'; esp?: string }                      // S24 / S25
   | { s: 'publicada'; slug: string }                    // S21
+  | { s: 'capturar'; esp?: string }                    // F3
+  | { s: 'hoy' }
   | { s: 'design' };
 
 export function parsear(hash: string): Ruta {
   const parts = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const [a, esp, b, c] = parts;
   if (a === 'design') return { s: 'design' };
+  if (a === 'capturar') return { s: 'capturar' };
+  if (a === 'hoy') return { s: 'hoy' };
   if (a === 'pub' && esp) return { s: 'publicada', slug: esp };
   if (a === 'ajustes') return { s: 'ajustes', esp };
   if (a === 'w' && esp) {
@@ -31,6 +35,7 @@ export function parsear(hash: string): Ruta {
       case 'etiquetas': return { s: 'etiquetas', esp, tag: c ? parts.slice(3).join('/') : undefined };
       case 'papelera': return { s: 'papelera', esp };
       case 'ajustes': return { s: 'ajustes', esp };
+      case 'capturar': return { s: 'capturar', esp };
     }
     return { s: 'inicio', esp };
   }
@@ -42,6 +47,8 @@ export function href(r: Ruta): string {
   switch (r.s) {
     case 'espacios': return '#/';
     case 'design': return '#/design';
+    case 'hoy': return '#/hoy';
+    case 'capturar': return r.esp ? `#/w/${r.esp}/capturar` : '#/capturar';
     case 'publicada': return `#/pub/${e(r.slug)}`;
     case 'ajustes': return r.esp ? `#/w/${r.esp}/ajustes` : '#/ajustes';
     case 'inicio': return `#/w/${r.esp}`;

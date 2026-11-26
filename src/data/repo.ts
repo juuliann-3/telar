@@ -97,20 +97,26 @@ export function aplicarVariables(md: string, titulo: string, d = new Date()): st
   });
 }
 
+// Leer y escribir dentro de la misma transacción: si dos cambios llegan a la vez (guardar el cuerpo mientras
+// se renombra, por ejemplo), ninguno pisa al otro con una copia vieja de la página.
 export async function guardarCuerpo(id: ID, cuerpo: string) {
-  const p = await db.paginas.get(id);
-  if (!p || p.cuerpo === cuerpo) return;
-  const n = { ...p, cuerpo, actualizadoEn: ahora() };
-  await db.paginas.put(n);
-  await indexar(n);
+  await db.transaction('rw', [db.paginas, db.enlaces, db.etiquetas], async () => {
+    const p = await db.paginas.get(id);
+    if (!p || p.cuerpo === cuerpo) return;
+    const n = { ...p, cuerpo, actualizadoEn: ahora() };
+    await db.paginas.put(n);
+    await indexar(n);
+  });
 }
 
 export async function actualizarPagina(id: ID, cambios: Partial<Pick<Pagina, 'icono' | 'propiedades' | 'favorita' | 'vistaEn'>>) {
-  const p = await db.paginas.get(id);
-  if (!p) return;
-  const n = { ...p, ...cambios, actualizadoEn: cambios.vistaEn && Object.keys(cambios).length === 1 ? p.actualizadoEn : ahora() };
-  await db.paginas.put(n);
-  if (cambios.propiedades) await indexar(n);
+  await db.transaction('rw', [db.paginas, db.enlaces, db.etiquetas], async () => {
+    const p = await db.paginas.get(id);
+    if (!p) return;
+    const n = { ...p, ...cambios, actualizadoEn: cambios.vistaEn && Object.keys(cambios).length === 1 ? p.actualizadoEn : ahora() };
+    await db.paginas.put(n);
+    if (cambios.propiedades) await indexar(n);
+  });
 }
 
 /** Renombra y reescribe [[Viejo]] → [[Nuevo]] en todas las páginas que la enlazan. Devuelve cuántas tocó. */
@@ -137,7 +143,8 @@ export async function renombrarPagina(id: ID, titulo: string): Promise<number> {
         }
       }
     }
-    const n = { ...p, titulo: nuevo, tituloNorm: normalizar(nuevo), cuerpo: renombrarEnlaces(p.cuerpo, p.titulo, nuevo), actualizadoEn: ahora() };
+    const act = (await db.paginas.get(id)) ?? p; // copia fresca: el cuerpo puede haberse guardado mientras tanto
+    const n = { ...act, titulo: nuevo, tituloNorm: normalizar(nuevo), cuerpo: renombrarEnlaces(act.cuerpo, p.titulo, nuevo), actualizadoEn: ahora() };
     await db.paginas.put(n);
     await indexar(n);
   });
@@ -283,6 +290,28 @@ export async function abrirDiaria(espacioId: ID, fecha = fechaISO()): Promise<Pa
   const e = await db.espacios.get(espacioId);
   return crearPagina({ espacioId, titulo: fecha, fechaDiaria: fecha, plantillaId: e?.ajustes.plantillaDiariaId, cuerpo: e?.ajustes.plantillaDiariaId ? undefined : '' });
 }
+
+/* ---------------- F3 Captura rápida ---------------- */
+/** Añade una línea con la hora al final de la nota del día y la devuelve. */
+export async function capturar(espacioId: ID, texto: string, cuando = new Date()): Promise<Pagina | null> {
+  const t = texto.trim();
+  if (!t) return null;
+  const d = await abrirDiaria(espacioId, fechaISO(cuando));
+  const actual = (await db.paginas.get(d.id))?.cuerpo ?? '';
+  const hh = `${String(cuando.getHours()).padStart(2, '0')}:${String(cuando.getMinutes()).padStart(2, '0')}`;
+  const linea = `- ${hh} ${t.split('\n').join('\n  ')}`;
+  const cuerpo = actual.trimEnd() ? `${actual.trimEnd()}\n${linea}\n` : `${linea}\n`;
+  await guardarCuerpo(d.id, cuerpo);
+  return (await db.paginas.get(d.id)) ?? null;
+}
+
+/** Último espacio abierto (o el primero si no hay registro). */
+export async function espacioPorDefecto(): Promise<ID | null> {
+  const ult = (await db.ajustes.get('ultimo-espacio'))?.valor as ID | undefined;
+  if (ult && (await db.espacios.get(ult))) return ult;
+  return (await db.espacios.toCollection().first())?.id ?? null;
+}
+export const recordarEspacio = (esp: ID) => db.ajustes.put({ clave: 'ultimo-espacio', valor: esp });
 
 /* ---------------- Archivos (formato del repo) ---------------- */
 export function archivoDe(p: Pagina, tituloEnMeta?: string): string {

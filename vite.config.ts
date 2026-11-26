@@ -26,6 +26,10 @@ export default defineConfig({
       manifest: {
         name: 'Telar', short_name: 'Telar', description: 'Notas enlazadas y bases de datos sobre tus propios archivos Markdown, también sin conexión',
         lang: 'es', start_url: './', scope: './', display: 'standalone', background_color: '#ffffff', theme_color: '#0b6b6b',
+        shortcuts: [
+          { name: 'Apuntar algo', short_name: 'Apuntar', description: 'Nota rápida en la página de hoy', url: './#/capturar', icons: [{ src: 'icono-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Nota de hoy', short_name: 'Hoy', url: './#/hoy', icons: [{ src: 'icono-192.png', sizes: '192x192', type: 'image/png' }] },
+        ],
         icons: [
           { src: 'icono-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icono-512.png', sizes: '512x512', type: 'image/png' },

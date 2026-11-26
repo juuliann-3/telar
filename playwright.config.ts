@@ -16,8 +16,11 @@ export default defineConfig({
     timezoneId: 'Europe/Madrid',
   },
   projects: [
-    { name: 'escritorio', use: { viewport: { width: 1440, height: 900 } }, grepInvert: /@solomovil/ },
-    { name: 'movil', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, launchOptions: { executablePath: '/usr/bin/google-chrome' } }, grep: /@movil|@solomovil/ },
+    { name: 'escritorio', use: { viewport: { width: 1440, height: 900 } }, grepInvert: /@solomovil/, testIgnore: /rendimiento\.spec/ },
+    { name: 'movil', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, launchOptions: { executablePath: '/usr/bin/google-chrome' } }, grep: /@movil|@solomovil/, testIgnore: /rendimiento\.spec/ },
+    // F1/F2: las medidas de rendimiento van al final y de una en una, sin otros tests compitiendo por la CPU
+    { name: 'rendimiento-escritorio', testMatch: /rendimiento\.spec/, use: { viewport: { width: 1440, height: 900 } }, grepInvert: /@solomovil/, dependencies: ['escritorio', 'movil'] },
+    { name: 'rendimiento-movil', testMatch: /rendimiento\.spec/, use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, launchOptions: { executablePath: '/usr/bin/google-chrome' } }, grep: /@solomovil/, dependencies: ['rendimiento-escritorio'] },
   ],
   webServer: { command: 'npm run build && npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/', reuseExistingServer: true, timeout: 120_000 },
 });

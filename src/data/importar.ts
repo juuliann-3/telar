@@ -7,9 +7,10 @@ import { leerMd, INTERNAS } from './frontmatter';
 import { reindexarEspacio } from './repo';
 import { normalizar } from './text';
 import type { DefBase } from './bases';
+import { convertirExportBloques, esExportBloques } from './exportBloques';
 
 export interface ArchivoImport { ruta: string; texto: string }
-export interface InformeImport { espacioId: ID; paginas: number; carpetas: number; plantillas: number; diarias: number; omitidos: string[]; ocultos: number }
+export interface InformeImport { espacioId: ID; paginas: number; carpetas: number; plantillas: number; diarias: number; omitidos: string[]; ocultos: number; bases?: number; registros?: number }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const esCarpetaDiario = (c: string) => /^(_diario|daily|daily notes|diario|diarias|journal|notas diarias)$/i.test(c.split('/').pop() ?? '');
@@ -19,6 +20,13 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
   // 1. limpiar rutas: barras, carpeta raíz común, ocultos (cualquier carpeta o archivo que empiece por punto: configuración del editor, .trash, .git)
   const limpia = (r: string) => r.replace(/\\/g, '/').replace(/^\/+/, '');
   let rutas = todos.map((a) => ({ ...a, ruta: limpia(a.ruta) }));
+  // F4: export «Markdown y CSV» con ids en los nombres → formato propio (bases, registros, enlaces [[ ]])
+  let extra: { bases: number; registros: number } | null = null;
+  if (esExportBloques(rutas)) {
+    const c = convertirExportBloques(rutas);
+    rutas = c.archivos; extra = { bases: c.bases, registros: c.registros };
+    archivosNoTexto = archivosNoTexto.map((r) => convertirExportBloques([{ ruta: limpia(r), texto: '' }]).archivos[0]?.ruta ?? r);
+  }
   archivosNoTexto = archivosNoTexto.map(limpia);
   const todasRutas = [...rutas.map((a) => a.ruta), ...archivosNoTexto];
   const primeros = new Set(todasRutas.map((r) => r.split('/')[0]));
@@ -32,7 +40,7 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
   const ocultos = rutas.filter((a) => ocultoRe.test(a.ruta)).length + archivosNoTexto.filter((r) => ocultoRe.test(r)).length;
   rutas = rutas.filter((a) => !ocultoRe.test(a.ruta));
   const md = rutas.filter((a) => /\.md$/i.test(a.ruta) && !a.ruta.startsWith('_papelera/'));
-  const omitidos = [...rutas.filter((a) => !/\.md$/i.test(a.ruta) && a.ruta !== 'espacio.json').map((a) => a.ruta), ...archivosNoTexto.filter((r) => !ocultoRe.test(r))];
+  const omitidos = [...rutas.filter((a) => !/\.md$/i.test(a.ruta) && a.ruta !== 'espacio.json' && !(extra && /\.csv$/i.test(a.ruta))).map((a) => a.ruta), ...archivosNoTexto.filter((r) => !ocultoRe.test(r))];
 
   // nombre: el que trae el export de esta app, o la carpeta raíz, o el que se pasó (nombre del archivo)
   const raiz = primeros.size === 1 && todasRutas.every((r) => r.includes('/')) ? [...primeros][0] : '';
@@ -113,17 +121,18 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
     await db.paginas.bulkAdd([...paginas.values()]);
   });
   await reindexarEspacio(esp.id);
-  return { espacioId: esp.id, paginas: paginas.size - carpetas, carpetas, plantillas, diarias, omitidos, ocultos };
+  return { espacioId: esp.id, paginas: paginas.size - carpetas, carpetas, plantillas, diarias, omitidos, ocultos, ...(extra ?? {}) };
 }
 
-/** Lee un .zip en el navegador y separa texto (.md, .json) de lo demás. */
-export async function leerZip(datos: Uint8Array): Promise<{ archivos: ArchivoImport[]; otros: string[] }> {
+/** Lee un .zip en el navegador y separa texto (.md, .csv, .json) de lo demás. Abre también los .zip de dentro (los exports grandes vienen partidos en varios). */
+export async function leerZip(datos: Uint8Array, nivel = 0): Promise<{ archivos: ArchivoImport[]; otros: string[] }> {
   const { unzipSync, strFromU8 } = await import('fflate');
   const z = unzipSync(datos);
   const archivos: ArchivoImport[] = []; const otros: string[] = [];
   for (const [ruta, bytes] of Object.entries(z)) {
-    if (ruta.endsWith('/')) continue;
-    if (/\.(md|json)$/i.test(ruta)) archivos.push({ ruta, texto: strFromU8(bytes) });
+    if (ruta.endsWith('/') || ruta.startsWith('__MACOSX/')) continue;
+    if (/\.(md|csv|json)$/i.test(ruta)) archivos.push({ ruta, texto: strFromU8(bytes) });
+    else if (/\.zip$/i.test(ruta) && nivel < 2) { const d = await leerZip(bytes, nivel + 1); archivos.push(...d.archivos); otros.push(...d.otros); }
     else otros.push(ruta);
   }
   return { archivos, otros };

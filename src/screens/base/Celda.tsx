@@ -1,10 +1,10 @@
 // Celda de propiedad: vista + editor según el tipo (S11, S15, S16).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as PopoverP from '@radix-ui/react-popover';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, Palette, Trash2, X } from 'lucide-react';
 import type { Pagina } from '../../data/db';
-import { asegurarOpcion, borrarOpcion, colorOpcion, setValor, type DefProp } from '../../data/bases';
-import { Checkbox, Pill } from '../../ui/base';
+import { asegurarOpcion, borrarOpcion, colorearOpcion, colorOpcion, setValor, type DefProp } from '../../data/bases';
+import { Checkbox, NOMBRE_COLOR, PILL_COLORS, Pill, muestraCls } from '../../ui/base';
 import { DatePicker } from '../../ui/db';
 import { cn } from '../../ui/cn';
 import { normalizar } from '../../data/text';
@@ -31,6 +31,7 @@ export function ValorVista({ def, v, baseId: _b }: { def: DefProp; v: unknown; b
 /** Editor de selección/multiselección: buscar, elegir, crear opción y borrar opción. */
 function EditorOpciones({ baseId, def, p, cerrar }: { baseId: string; def: DefProp; p: Pagina; cerrar: () => void }) {
   const [q, setQ] = useState('');
+  const [pintando, setPintando] = useState<string | null>(null);
   const multi = def.tipo === 'multiseleccion';
   const actual = p.propiedades[def.clave];
   const sel = new Set(multi ? ((actual as string[]) ?? []) : actual ? [String(actual)] : []);
@@ -48,14 +49,27 @@ function EditorOpciones({ baseId, def, p, cerrar }: { baseId: string; def: DefPr
         className="mb-1 h-8 w-full rounded-sm border border-border-input bg-bg px-2 text-sm outline-none focus:border-accent" />
       <ul role="listbox" aria-multiselectable={multi} className="max-h-60 overflow-auto">
         {ops.map((o) => (
-          <li key={o.valor} role="option" aria-selected={sel.has(o.valor)} className="group flex items-center gap-1 rounded-sm px-1 hover:bg-surface-hover">
+          <li key={o.valor} role="option" aria-selected={sel.has(o.valor)} className="group flex flex-wrap items-center gap-1 rounded-sm px-1 hover:bg-surface-hover">
             <button className="flex h-7 flex-1 items-center gap-2 text-left" onClick={() => elegir(o.valor)}>
               <span className="w-4">{sel.has(o.valor) && <Check className="size-3.5" />}</span><Pill color={o.color}>{o.valor}</Pill>
+            </button>
+            <button aria-label={`Color de ${o.valor}`} aria-expanded={pintando === o.valor} className="rounded-xs p-1 text-text-muted opacity-0 hover:text-text group-hover:opacity-100 focus:opacity-100"
+              onClick={() => setPintando(pintando === o.valor ? null : o.valor)}>
+              <Palette className="size-3.5" />
             </button>
             <button aria-label={`Borrar opción ${o.valor}`} className="rounded-xs p-1 text-text-muted opacity-0 hover:text-danger group-hover:opacity-100 focus:opacity-100"
               onClick={() => { if (confirm(`¿Borrar la opción «${o.valor}»? Se quitará de todos los registros.`)) borrarOpcion(baseId, def.clave, o.valor); }}>
               <Trash2 className="size-3.5" />
             </button>
+            {pintando === o.valor && (
+              <div role="radiogroup" aria-label={`Color de ${o.valor}`} className="flex w-full flex-wrap gap-1 pb-1.5 pl-6">
+                {PILL_COLORS.map((c) => (
+                  <button key={c} role="radio" aria-checked={o.color === c} aria-label={NOMBRE_COLOR[c]} title={NOMBRE_COLOR[c]}
+                    onClick={() => { colorearOpcion(baseId, def.clave, o.valor, c); setPintando(null); }}
+                    className={cn('size-5 rounded-xs border border-border', muestraCls[c], o.color === c && 'ring-2 ring-accent ring-offset-1')} />
+                ))}
+              </div>
+            )}
           </li>
         ))}
         {q.trim() && !exacta && <li><button className="h-7 w-full rounded-sm px-2 text-left text-sm text-text-muted hover:bg-surface-hover" onClick={crear}>+ Crear «{q.trim()}»</button></li>}

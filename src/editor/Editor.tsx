@@ -14,7 +14,7 @@ import { crearBase } from '../data/bases';
 import { db, type Pagina } from '../data/db';
 import { busqueda } from '../data/search';
 import { normalizar } from '../data/text';
-import { useEstado } from '../lib/estado';
+import { useEstado, teclado } from '../lib/estado';
 import { ir } from '../lib/router';
 
 const tema = {
@@ -55,6 +55,20 @@ export default function Editor({ pagina, onCambio, editable = true }: Props) {
     },
     [pagina.id],
   ) as Ed;
+
+  // Para el búfer de «página nueva»: lo tecleado antes de que el editor existiera entra por el mismo camino que el teclado
+  useEffect(() => {
+    teclado.escribir = (texto: string) => {
+      const view = editor.prosemirrorView;
+      for (const ch of texto) {
+        if (ch === '\n') { view.someProp('handleKeyDown', (f) => f(view, new KeyboardEvent('keydown', { key: 'Enter' }))); continue; }
+        const { from, to } = view.state.selection;
+        const hecho = view.someProp('handleTextInput', (f) => f(view, from, to, ch, () => view.state.tr.insertText(ch, from, to)));
+        if (!hecho) view.dispatch(view.state.tr.insertText(ch, from, to));
+      }
+    };
+    return () => { teclado.escribir = null; };
+  }, [editor]);
 
   // Cambios externos (renombrar reescribe enlaces, otra pestaña, sync): recargar si no es nuestro.
   useEffect(() => {

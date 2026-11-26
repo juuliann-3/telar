@@ -11,7 +11,9 @@ test.describe('F10 Calendario y nota diaria', () => {
   test('F10-H1 clic en un día abre su nota diaria y se navega entre días', async ({ page }) => {
     const esp = await nuevoEspacio(page);
     await page.goto(`/#/w/${esp}/calendario`);
-    await page.getByRole('button', { name: `Abrir nota del ${new Date().getDate()}` }).click();
+    // el día de hoy dentro de su celda (la cuadrícula también enseña días del mes anterior y siguiente con el mismo número)
+    const hoyLargo = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    await page.getByRole('gridcell', { name: new RegExp(`^${hoyLargo}`) }).getByRole('button', { name: `Abrir nota del ${new Date().getDate()}` }).click();
     await expect(page.getByLabel('Título de la página')).toHaveValue(hoyISO());
     await page.getByRole('button', { name: 'Día siguiente' }).click();
     const m = new Date(); m.setDate(m.getDate() + 1);

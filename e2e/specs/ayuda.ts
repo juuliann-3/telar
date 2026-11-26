@@ -14,7 +14,8 @@ export function vigilar(page: Page) {
 export async function nuevoEspacio(page: Page, nombre = 'Mis notas', ejemplos = true): Promise<string> {
   await page.goto('/');
   await page.getByLabel('Nombre').fill(nombre);
-  if (!ejemplos) await page.getByLabel('Incluir páginas de ejemplo').uncheck();
+  const casilla = page.getByLabel(/Incluir páginas de ejemplo/);
+  if (ejemplos) await casilla.check(); else await casilla.uncheck();
   await page.getByRole('button', { name: 'Crear espacio' }).click();
   await expect(page.getByRole('heading', { name: /Recientes/ })).toBeVisible();
   return page.url().split('#/w/')[1].split('/')[0];

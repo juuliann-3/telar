@@ -35,7 +35,7 @@ const fecha = (t: number) => new Date(t).toLocaleDateString('es-ES', { day: 'num
 export function Espacios() {
   const espacios = useLiveQuery(() => db.espacios.toArray(), []);
   const [nombre, setNombre] = useState('');
-  const [ejemplos, setEjemplos] = useState(true);
+  const [ejemplos, setEjemplos] = useState(false); // F5: empezar en blanco por defecto
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { document.title = 'Telar'; }, []);
@@ -65,7 +65,7 @@ export function Espacios() {
       <form className="mt-8 flex flex-col gap-3 rounded-lg border border-border p-4" onSubmit={(e) => { e.preventDefault(); crear(); }}>
         <h2 className="font-medium">{espacios?.length ? 'Crear otro espacio' : 'Crea tu primer espacio'}</h2>
         <Input label="Nombre" placeholder="Mis notas" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} error={error || undefined} />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ejemplos} onChange={(e) => setEjemplos(e.target.checked)} className="size-4 accent-(--accent)" /> Incluir páginas de ejemplo</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ejemplos} onChange={(e) => setEjemplos(e.target.checked)} className="size-4 accent-(--accent)" /> Incluir páginas de ejemplo <span className="text-text-muted">(para ver bases, calendario y enlaces en marcha)</span></label>
         <Button variant="primary" loading={creando} icon={<Plus className="size-4" />}>Crear espacio</Button>
       </form>
       <p className="mt-6 text-center text-xs text-text-muted">Todo se guarda en este dispositivo y funciona sin conexión. ¿Lo usas en otro sitio? <a className="text-accent underline" href="#/ajustes">Conecta GitHub</a> y tus notas llegarán solas. ¿Tienes notas en Markdown? <a className="text-accent underline" href="#/ajustes">Tráelas</a>.</p>
@@ -75,11 +75,18 @@ export function Espacios() {
 
 /* ---------------- Inicio del espacio: recientes ---------------- */
 export function Inicio({ esp }: { esp: string }) {
-  const ps = useLiveQuery(() => db.paginas.where('espacioId').equals(esp).toArray(), [esp]);
+  // F2: solo las más recientes, por índice (antes se leían y ordenaban todas las páginas del espacio)
+  const ps = useLiveQuery(async () => {
+    const ok = (p: Pagina) => p.espacioId === esp && !p.enPapeleraEn && !p.esPlantilla;
+    const [vistas, editadas] = await Promise.all([
+      db.paginas.orderBy('vistaEn').reverse().filter(ok).limit(12).toArray(),
+      db.paginas.orderBy('actualizadoEn').reverse().filter(ok).limit(12).toArray(),
+    ]);
+    return [...new Map([...vistas, ...editadas].map((p) => [p.id, p])).values()];
+  }, [esp]);
   const espacio = useLiveQuery(() => db.espacios.get(esp), [esp]);
   useEffect(() => { document.title = `${espacio?.nombre ?? 'Inicio'} · Telar`; }, [espacio]);
-  const vivas = (ps ?? []).filter((p) => !p.enPapeleraEn && !p.esPlantilla);
-  const recientes = [...vivas].sort((a, b) => (b.vistaEn ?? b.actualizadoEn) - (a.vistaEn ?? a.actualizadoEn)).slice(0, 12);
+  const recientes = [...(ps ?? [])].sort((a, b) => (b.vistaEn ?? b.actualizadoEn) - (a.vistaEn ?? a.actualizadoEn)).slice(0, 12);
   const nueva = async () => { const p = await crearPagina({ espacioId: esp }); ir({ s: 'pagina', esp, id: p.id }); };
   const hora = new Date().getHours();
   return (

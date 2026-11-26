@@ -20,6 +20,7 @@ export interface Vista {
   agruparPor?: string; propiedadFecha?: string; visibles?: string[];
   resumenes?: Record<string, TipoResumen>;
   plegados?: string[]; // grupos plegados en la tabla
+  colorFilas?: string; // F7: propiedad de selección que da color a filas y tarjetas
 }
 export interface DefBase { propiedades: DefProp[]; vistas: Vista[]; plantilla?: ID }
 
@@ -164,6 +165,21 @@ export async function borrarOpcion(baseId: ID, clave: string, valor: string) {
     if (v === valor) await setValor(r.id, clave, undefined);
     else if (Array.isArray(v) && v.includes(valor)) await setValor(r.id, clave, v.filter((x) => x !== valor));
   }
+}
+
+/** F7: cambia el color de una opción. */
+export async function colorearOpcion(baseId: ID, clave: string, valor: string, color: PillColor) {
+  await guardarDef(baseId, (d) => ({ ...d, propiedades: d.propiedades.map((p) => (p.clave === clave ? { ...p, opciones: (p.opciones ?? []).map((o) => (o.valor === valor ? { ...o, color } : o)) } : p)) }));
+}
+
+/** F7: color de un registro según la propiedad elegida en la vista (primer valor si es multiselección). */
+export function colorFila(def: DefBase, vista: Vista, r: Pagina): PillColor | undefined {
+  const prop = vista.colorFilas ? def.propiedades.find((p) => p.clave === vista.colorFilas) : undefined;
+  if (!prop) return undefined;
+  const v = r.propiedades[prop.clave];
+  const valor = Array.isArray(v) ? v[0] : v;
+  if (valor === undefined || valor === null || valor === '') return undefined;
+  return prop.opciones?.find((o) => o.valor === String(valor))?.color;
 }
 
 export const colorOpcion = (def: DefProp | undefined, valor: string): PillColor => def?.opciones?.find((o) => o.valor === valor)?.color ?? 'gray';

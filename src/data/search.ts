@@ -28,6 +28,13 @@ class Busqueda {
     this.indices.set(espacioId, ms);
   }
 
+  /** F2: construye por partes, cediendo el hilo entre bloques, para no frenar el arranque. */
+  async construirPorPartes(espacioId: ID, ps: Pagina[]) {
+    const ms = this.nuevo();
+    this.indices.set(espacioId, ms); // ya usable (parcial) mientras se llena
+    await ms.addAllAsync(ps.filter((p) => !p.enPapeleraEn).map((p) => this.doc(p)), { chunkSize: 50 });
+  }
+
   tiene(espacioId: ID) { return this.indices.has(espacioId); }
 
   poner(p: Pagina) {

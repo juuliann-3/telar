@@ -218,6 +218,20 @@ const pillCls: Record<PillColor, string> = {
   pink: 'bg-tag-pink-bg text-tag-pink-text',
   red: 'bg-tag-red-bg text-tag-red-text',
 };
+export const NOMBRE_COLOR: Record<PillColor, string> = { gray: 'gris', brown: 'marrón', orange: 'naranja', yellow: 'amarillo', green: 'verde', blue: 'azul', purple: 'morado', pink: 'rosa', red: 'rojo' };
+/** F7: fondo suave + barra a la izquierda para colorear filas y tarjetas según una opción. */
+export const filaCls: Record<PillColor, string> = {
+  gray: 'bg-tag-gray-bg/50 shadow-[inset_4px_0_0_var(--color-tag-gray-text)]',
+  brown: 'bg-tag-brown-bg/50 shadow-[inset_4px_0_0_var(--color-tag-brown-text)]',
+  orange: 'bg-tag-orange-bg/50 shadow-[inset_4px_0_0_var(--color-tag-orange-text)]',
+  yellow: 'bg-tag-yellow-bg/50 shadow-[inset_4px_0_0_var(--color-tag-yellow-text)]',
+  green: 'bg-tag-green-bg/50 shadow-[inset_4px_0_0_var(--color-tag-green-text)]',
+  blue: 'bg-tag-blue-bg/50 shadow-[inset_4px_0_0_var(--color-tag-blue-text)]',
+  purple: 'bg-tag-purple-bg/50 shadow-[inset_4px_0_0_var(--color-tag-purple-text)]',
+  pink: 'bg-tag-pink-bg/50 shadow-[inset_4px_0_0_var(--color-tag-pink-text)]',
+  red: 'bg-tag-red-bg/50 shadow-[inset_4px_0_0_var(--color-tag-red-text)]',
+};
+export const muestraCls: Record<PillColor, string> = Object.fromEntries(Object.entries(pillCls).map(([k, v]) => [k, v.split(' ')[0]])) as Record<PillColor, string>;
 /** Texto plano de unos hijos de React (para etiquetas accesibles). */
 const textoDe = (n: ReactNode): string => (typeof n === 'string' || typeof n === 'number' ? String(n) : Array.isArray(n) ? n.map(textoDe).join('') : '');
 

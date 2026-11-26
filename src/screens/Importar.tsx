@@ -14,7 +14,7 @@ export function Importar() {
   const [error, setError] = useState('');
 
   const ejecutar = async (nombre: string, archivos: ArchivoImport[], otros: string[]) => {
-    if (!archivos.some((a) => /\.md$/i.test(a.ruta))) { setError('No hay ninguna nota (.md) en lo que has elegido.'); return; }
+    if (!archivos.some((a) => /\.(md|csv)$/i.test(a.ruta))) { setError('No hay ninguna nota (.md) en lo que has elegido.'); return; }
     setTrabajando(`Importando ${archivos.length} archivos…`);
     try { setInforme(await importarBoveda(nombre, archivos, otros)); }
     catch (e) { setError(e instanceof Error ? e.message : 'No se pudo importar'); }
@@ -30,7 +30,7 @@ export function Importar() {
     setTrabajando('Leyendo la carpeta…');
     for (const f of lista) {
       const ruta = f.webkitRelativePath || f.name;
-      if (/\.(md|json)$/i.test(f.name) && f.size < 5_000_000) archivos.push({ ruta, texto: await f.text() });
+      if (/\.(md|csv|json)$/i.test(f.name) && f.size < 5_000_000) archivos.push({ ruta, texto: await f.text() });
       else otros.push(ruta);
     }
     await ejecutar(nombre, archivos, otros);
@@ -49,7 +49,7 @@ export function Importar() {
   return (
     <section className="border-t border-border py-6" aria-labelledby="imp-h">
       <h2 id="imp-h" className="mb-1 flex items-center gap-2 font-medium"><Upload className="size-4" /> Importar</h2>
-      <p className="mb-4 text-sm text-text-muted">Trae cualquier carpeta de Markdown a un espacio nuevo. Las carpetas se convierten en páginas anidadas, el frontmatter en propiedades y los <code className="rounded-xs bg-surface px-1">[[enlaces]]</code> siguen funcionando. También sirve para el .zip que exporta esta app.</p>
+      <p className="mb-4 text-sm text-text-muted">Trae cualquier carpeta de Markdown a un espacio nuevo. Las carpetas se convierten en páginas anidadas, el frontmatter en propiedades y los <code className="rounded-xs bg-surface px-1">[[enlaces]]</code> siguen funcionando. También sirve para el .zip que exporta esta app y para los exports en <strong>Markdown y CSV</strong> de otras apps de notas por bloques: cada tabla llega como una base con sus columnas, y los enlaces entre páginas se conservan.</p>
       <div className="flex flex-wrap gap-2">
         <Button icon={<FolderOpen className="size-4" />} onClick={() => carpeta.current?.click()} loading={!!trabajando}>Elegir carpeta</Button>
         <Button icon={<FileArchive className="size-4" />} onClick={() => zip.current?.click()} disabled={!!trabajando}>Elegir .zip</Button>
@@ -66,6 +66,7 @@ export function Importar() {
           <div className="flex flex-col gap-2 text-sm">
             <ul className="list-disc pl-5">
               <li><strong>{informe.paginas}</strong> notas importadas{informe.carpetas ? `, y ${informe.carpetas} carpeta(s) convertidas en página` : ''}.</li>
+              {!!informe.bases && <li><strong>{informe.bases}</strong> base(s) de datos con <strong>{informe.registros}</strong> registro(s), desde sus CSV.</li>}
               {informe.plantillas > 0 && <li>{informe.plantillas} plantilla(s).</li>}
               {informe.diarias > 0 && <li>{informe.diarias} nota(s) diaria(s), visibles en el calendario.</li>}
               {informe.ocultos > 0 && <li className="text-text-muted">{informe.ocultos} archivo(s) de configuración ignorados (carpetas ocultas como .trash o .git).</li>}

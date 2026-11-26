@@ -1,11 +1,12 @@
 // S02 Shell: barra lateral (S03), cabecera, contenido y panel derecho (S07).
 import { useEffect, type ReactNode } from 'react';
+import { cancelarReposo, enReposo } from '../lib/reposo';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CalendarDays, ChevronsUpDown, FileStack, Hash, LayoutGrid, Network, PanelLeft, Plus, Search, Settings, Star, Sun, Trash2, Clock,
 } from 'lucide-react';
 import { db, type Espacio, type ID, type Pagina } from '../data/db';
-import { abrirDiaria, crearPagina, purgarPapelera } from '../data/repo';
+import { abrirDiaria, crearPagina, purgarPapelera, recordarEspacio } from '../data/repo';
 import { busqueda } from '../data/search';
 import { cn } from '../ui/cn';
 import { IconButton, Kbd, Tooltip } from '../ui/base';
@@ -36,11 +37,21 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
   actual.espacioId = esp;
 
   // al entrar en un espacio: índice de búsqueda y limpieza de la papelera (>30 días)
+  useEffect(() => { recordarEspacio(esp); }, [esp]);
+  const uso = useLiveQuery(async () => ({
+    enlaces: (await db.enlaces.where('espacioId').equals(esp).limit(1).count()) > 0,
+    etiquetas: (await db.etiquetas.where('espacioId').equals(esp).limit(1).count()) > 0,
+    plantillas: (await db.paginas.where('[espacioId+esPlantilla]').equals([esp, 1]).filter((p) => !p.enPapeleraEn).limit(1).count()) > 0,
+  }), [esp]);
+  // F2: el índice de búsqueda y la limpieza de la papelera esperan a que la pantalla esté pintada y el hilo libre
   useEffect(() => {
     let vivo = true;
-    db.paginas.where('espacioId').equals(esp).toArray().then((ps) => { if (vivo) busqueda.construir(esp, ps); });
-    purgarPapelera(esp);
-    return () => { vivo = false; };
+    const id = enReposo(async () => {
+      if (!vivo) return;
+      if (!busqueda.tiene(esp)) { const ps = await db.paginas.where('espacioId').equals(esp).toArray(); if (vivo) await busqueda.construirPorPartes(esp, ps); }
+      if (vivo) purgarPapelera(esp);
+    });
+    return () => { vivo = false; cancelarReposo(id); };
   }, [esp]);
 
   // si la ventana se estrecha con la barra abierta, se cierra (pasa a ser un cajón)
@@ -115,9 +126,10 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
         <NavLink icon={<Search />} label="Buscar" kbd="Ctrl K" onClick={() => setBuscador(true)} />
         <NavLink icon={<Sun />} label="Hoy" onClick={hoy} activo={!!actualPag?.fechaDiaria} />
         <NavLink icon={<CalendarDays />} label="Calendario" to={href({ s: 'calendario', esp })} activo={ruta.s === 'calendario'} onClick={cerrarSiMovil} />
-        <NavLink icon={<Network />} label="Grafo" to={href({ s: 'grafo', esp })} activo={ruta.s === 'grafo'} onClick={cerrarSiMovil} />
-        <NavLink icon={<Hash />} label="Etiquetas" to={href({ s: 'etiquetas', esp })} activo={ruta.s === 'etiquetas'} onClick={cerrarSiMovil} />
-        <NavLink icon={<FileStack />} label="Plantillas" to={href({ s: 'plantillas', esp })} activo={ruta.s === 'plantillas' || !!actualPag?.esPlantilla} onClick={cerrarSiMovil} />
+        {/* F5: lo avanzado aparece cuando hay algo que enseñar (o si ya estás ahí); siempre accesible desde la paleta */}
+        {(uso?.enlaces || ruta.s === 'grafo') && <NavLink icon={<Network />} label="Grafo" to={href({ s: 'grafo', esp })} activo={ruta.s === 'grafo'} onClick={cerrarSiMovil} />}
+        {(uso?.etiquetas || ruta.s === 'etiquetas') && <NavLink icon={<Hash />} label="Etiquetas" to={href({ s: 'etiquetas', esp })} activo={ruta.s === 'etiquetas'} onClick={cerrarSiMovil} />}
+        {(uso?.plantillas || ruta.s === 'plantillas' || actualPag?.esPlantilla) && <NavLink icon={<FileStack />} label="Plantillas" to={href({ s: 'plantillas', esp })} activo={ruta.s === 'plantillas' || !!actualPag?.esPlantilla} onClick={cerrarSiMovil} />}
       </div>
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {favoritas.length > 0 && (

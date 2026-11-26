@@ -1,5 +1,5 @@
 // S03 Árbol de páginas: anidar y reordenar arrastrando, menú contextual, renombrar en línea y teclado.
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { ChevronRight, Copy, FilePlus2, FileText, MoreHorizontal, Pencil, Plus, Star, StarOff, Trash2, CornerUpLeft, Table2, FolderInput, ArrowUp, ArrowDown, GripVertical, Home } from 'lucide-react';
 import { CommandPalette, type CommandItem } from '../ui/lists';
 import { cn } from '../ui/cn';
@@ -37,7 +37,18 @@ export function Tree({ espacioId, paginas, actualId, onNavegar }: { espacioId: I
     if (add.some((a) => !abiertos.has(a))) setAbiertos((s) => new Set([...s, ...add]));
   }, [actualId, paginas]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hijos = (padre: ID | null) => paginas.filter((p) => p.padreId === padre || (padre === null && p.padreId && !paginas.some((x) => x.id === p.padreId))).sort((a, b) => a.orden - b.orden);
+  // F1/F2: índice padre → hijos, calculado una vez por cambio (antes era O(n²) en cada nodo)
+  const porPadre = useMemo(() => {
+    const ids = new Set(paginas.map((p) => p.id));
+    const m = new Map<ID | null, Pagina[]>();
+    for (const p of paginas) {
+      const k = p.padreId && ids.has(p.padreId) ? p.padreId : null; // huérfanas a la raíz
+      const l = m.get(k); if (l) l.push(p); else m.set(k, [p]);
+    }
+    for (const l of m.values()) l.sort((a, b) => a.orden - b.orden);
+    return m;
+  }, [paginas]);
+  const hijos = (padre: ID | null): Pagina[] => porPadre.get(padre) ?? [];
   const alternar = (id: ID) => setAbiertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const abrir = (id: ID) => { ir({ s: 'pagina', esp: espacioId, id }); onNavegar?.(); };
