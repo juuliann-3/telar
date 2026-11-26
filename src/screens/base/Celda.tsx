@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as PopoverP from '@radix-ui/react-popover';
 import { ArrowUpRight, Check, Palette, Trash2, X } from 'lucide-react';
 import type { Pagina } from '../../data/db';
-import { TITULO, asegurarOpcion, borrarOpcion, colorearOpcion, colorOpcion, crearRegistro, setValor, titulosRelacion, type DefProp } from '../../data/bases';
+import { TITULO, asegurarOpcion, borrarOpcion, colorearOpcion, colorOpcion, crearRegistro, setValor, titulosRelacion, valorRelacion, type DefProp } from '../../data/bases';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../data/db';
 import { ir } from '../../lib/router';
@@ -93,7 +93,7 @@ function EditorRelacion({ def, p }: { def: DefProp; p: Pagina }) {
   if (!destino?.base) return <p className="w-64 p-2 text-sm text-text-muted">La base enlazada ya no existe. Borra esta propiedad o crea otra relación.</p>;
   const sel = titulosRelacion(p.propiedades[def.clave]);
   const tiene = (t: string) => sel.some((x) => normalizar(x) === normalizar(t));
-  const guardar = (ts: string[]) => setValor(p.id, def.clave, ts.length ? ts.map((t) => `[[${t}]]`) : undefined);
+  const guardar = (ts: string[]) => setValor(p.id, def.clave, ts.length ? ts.map(valorRelacion) : undefined);
   const alternar = (t: string) => guardar(tiene(t) ? sel.filter((x) => normalizar(x) !== normalizar(t)) : [...sel, t]);
   const vis = regs.filter((r) => normalizar(r.titulo).includes(normalizar(q))).sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')).slice(0, 50);
   const exacta = regs.some((r) => normalizar(r.titulo) === normalizar(q));

@@ -248,3 +248,32 @@ describe('bases y sync', () => {
     expect(uno?.propiedades).toEqual({ estado: 'En curso', fecha: '2026-12-01' });
   });
 });
+
+describe('los huecos viajan entre dispositivos', () => {
+  it('portada, relación (con su base destino) y base-consulta llegan intactas', async () => {
+    const gh = crearGitHubFalso();
+    const a = await dispositivo(gh, 'portatil');
+    const esp = await espacioCon(a);
+    const bases = await import('../data/bases');
+    const proy = await bases.crearBase(esp, null, 'Proyectos');
+    await bases.crearRegistro(proy.id, { [bases.TITULO]: 'Web' });
+    const tareas = await bases.crearBase(esp, null, 'Tareas');
+    const k = await bases.anadirPropiedad(tareas.id, 'Proyecto', 'relacion', { baseDestino: proy.id });
+    await bases.crearRegistro(tareas.id, { [bases.TITULO]: 'Diseñar', [k]: ['[[Web]]'] });
+    const consulta = await bases.crearBase(esp, null, 'Todo #web');
+    await bases.ponerOrigen(consulta.id, { tipo: 'consulta', etiqueta: 'web', dentroDe: proy.id });
+    await a.repo.actualizarPagina(proy.id, { portada: 'degradado-2' });
+    await a.sync();
+
+    const b = await dispositivo(gh, 'movil');
+    await b.sync();
+    expect((await b.pag('Proyectos'))?.portada).toBe('degradado-2');
+    const t = await b.pag('Tareas');
+    expect(t?.base?.propiedades.find((p) => p.clave === k)).toMatchObject({ tipo: 'relacion', baseDestino: proy.id });
+    expect((await b.pag('Diseñar'))?.propiedades[k]).toEqual(['[[Web]]']);
+    expect((await b.pag('Todo #web'))?.base?.origen).toEqual({ tipo: 'consulta', etiqueta: 'web', dentroDe: proy.id });
+    // y la relación cuenta como enlace también allí (backlinks)
+    const web = await b.pag('Web');
+    expect((await b.repo.backlinks(web!)).map((x) => x.pagina.titulo)).toContain('Diseñar');
+  });
+});

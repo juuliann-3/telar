@@ -200,10 +200,11 @@ function NavDiaria({ p }: { p: Pagina }) {
 /** [[página#encabezado]]: cuando el editor está dibujado, ir al encabezado con ese texto y resaltarlo un momento. */
 function useSaltoAEncabezado(id: string, ancla?: string) {
   useEffect(() => {
-    if (!ancla) return;
-    const buscado = normalizar(ancla);
-    const t0 = performance.now();
     let raf = 0;
+    const saltar = (destino: string) => {
+    cancelAnimationFrame(raf);
+    const buscado = normalizar(destino);
+    const t0 = performance.now();
     const intentar = () => {
       const hs = [...document.querySelectorAll<HTMLElement>('.editor-notas [data-content-type="heading"]')];
       const h = hs.find((x) => normalizar(x.textContent ?? '') === buscado) ?? hs.find((x) => normalizar(x.textContent ?? '').startsWith(buscado));
@@ -217,7 +218,12 @@ function useSaltoAEncabezado(id: string, ancla?: string) {
       if (performance.now() - t0 < 4000) raf = requestAnimationFrame(intentar);
     };
     raf = requestAnimationFrame(intentar);
-    return () => cancelAnimationFrame(raf);
+    };
+    if (ancla) saltar(ancla);
+    // volver a pulsar el mismo enlace no cambia la dirección: llega como evento
+    const otraVez = (e: Event) => saltar((e as CustomEvent<string>).detail);
+    addEventListener('telar:saltar', otraVez);
+    return () => { cancelAnimationFrame(raf); removeEventListener('telar:saltar', otraVez); };
   }, [id, ancla]);
 }
 

@@ -45,13 +45,15 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
   // nombre: el que trae el export de esta app, o la carpeta raíz, o el que se pasó (nombre del archivo)
   const raiz = primeros.size === 1 && todasRutas.every((r) => r.includes('/')) ? [...primeros][0] : '';
   const esp: Espacio = { id: ulid(), nombre: (raiz || nombre).trim() || 'Importado', creadoEn: Date.now(), ajustes: { semanaEmpieza: 1 } };
+  let plantillaDiariaVieja: string | undefined;
   const cfg = rutas.find((a) => a.ruta === 'espacio.json');
-  if (cfg) { try { const j = JSON.parse(cfg.texto) as { nombre?: string; ajustes?: Espacio['ajustes'] }; if (j.nombre) esp.nombre = j.nombre; if (j.ajustes) esp.ajustes = { ...esp.ajustes, ...j.ajustes, baseEventosId: undefined, plantillaDiariaId: undefined }; } catch { /* */ } }
+  if (cfg) { try { const j = JSON.parse(cfg.texto) as { nombre?: string; ajustes?: Espacio['ajustes'] }; if (j.nombre) esp.nombre = j.nombre; if (j.ajustes) { plantillaDiariaVieja = j.ajustes.plantillaDiariaId; esp.ajustes = { ...esp.ajustes, ...j.ajustes, baseEventosId: undefined, plantillaDiariaId: undefined }; } } catch { /* */ } }
 
   // 2. una página por archivo .md
   const ahora = Date.now();
   const paginas = new Map<string, Pagina>(); // ruta sin .md → página
   let plantillas = 0, diarias = 0;
+  const idsViejos = new Map<string, string>(); // id del archivo (frontmatter) → id nuevo en esta copia
   for (const a of md.sort((x, y) => x.ruta.localeCompare(y.ruta, 'es', { numeric: true }))) {
     const sinExt = a.ruta.replace(/\.md$/i, '');
     const carpeta = sinExt.includes('/') ? sinExt.slice(0, sinExt.lastIndexOf('/')) : '';
@@ -63,8 +65,10 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
     if (esPlantilla) plantillas++;
     if (fechaDiaria) diarias++;
     const propiedades = Object.fromEntries(Object.entries(meta).filter(([k]) => !(INTERNAS as readonly string[]).includes(k)));
+    const idNuevo = ulid();
+    if (typeof meta.id === 'string') idsViejos.set(meta.id, idNuevo);
     paginas.set(sinExt, {
-      id: ulid(), espacioId: esp.id, titulo, tituloNorm: normalizar(titulo), padreId: null,
+      id: idNuevo, espacioId: esp.id, titulo, tituloNorm: normalizar(titulo), padreId: null,
       orden: typeof meta.orden === 'number' ? meta.orden : paginas.size + 1,
       icono: typeof meta.icono === 'string' ? meta.icono : undefined, portada: typeof meta.portada === 'string' ? meta.portada : undefined, propiedades, cuerpo: cuerpo.replace(/\s+$/, ''),
       esPlantilla: esPlantilla ? 1 : 0, fechaDiaria, favorita: meta.favorita ? 1 : 0, enPapeleraEn: null,
@@ -108,6 +112,21 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
     }
     if (m && m !== p) p.padreId = m.id;
   }
+  // las bases guardan ids de otras páginas (destino de una relación, «dentro de» de una consulta, plantilla de registros):
+  // en la copia tienen que apuntar a las páginas de la copia, no a las del espacio de origen
+  const remap = (id?: string) => (id ? idsViejos.get(id) ?? id : id);
+  for (const p of paginas.values()) {
+    if (!p.base) continue;
+    p.base = {
+      ...p.base,
+      propiedades: p.base.propiedades.map((d) => (d.baseDestino ? { ...d, baseDestino: remap(d.baseDestino) } : d)),
+      ...(p.base.plantilla ? { plantilla: remap(p.base.plantilla) } : {}),
+      ...(p.base.origen ? { origen: { ...p.base.origen, ...(p.base.origen.dentroDe ? { dentroDe: remap(p.base.origen.dentroDe) } : {}) } } : {}),
+    };
+  }
+
+  if (plantillaDiariaVieja && idsViejos.has(plantillaDiariaVieja)) esp.ajustes.plantillaDiariaId = idsViejos.get(plantillaDiariaVieja);
+
   // orden alfabético entre hermanas (las carpetas primero, como en un explorador de archivos)
   const porPadre = new Map<string, Pagina[]>();
   for (const p of paginas.values()) porPadre.set(p.padreId ?? '', [...(porPadre.get(p.padreId ?? '') ?? []), p]);

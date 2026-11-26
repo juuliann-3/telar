@@ -189,7 +189,7 @@ export function convertir(v: unknown, a: TipoProp): unknown {
     case 'multiseleccion': return Array.isArray(v) ? v.map(String) : txt.split(',').map((s) => s.trim()).filter(Boolean);
     case 'fecha': { const m = /^\d{4}-\d{2}-\d{2}/.exec(txt); return m ? m[0] : undefined; }
     case 'casilla': return v === true || /^(true|sí|si|x|1|hecho)$/i.test(txt);
-    case 'relacion': { const ts = (Array.isArray(v) ? v.map(String) : txt.split(',')).map(tituloDeRelacion).filter(Boolean); return ts.length ? ts.map((t) => `[[${t}]]`) : undefined; }
+    case 'relacion': { const ts = (Array.isArray(v) ? v.map(String) : txt.split(',')).map(tituloDeRelacion).filter(Boolean); return ts.length ? ts.map(valorRelacion) : undefined; }
   }
 }
 
@@ -258,7 +258,13 @@ export function colorFila(def: DefBase, vista: Vista, r: Pagina): PillColor | un
 }
 
 /** «[[Título]]», «[[Título|alias]]» o «Título» → «Título». */
-export const tituloDeRelacion = (v: string): string => v.trim().replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].split('#')[0].trim();
+export const tituloDeRelacion = (v: string): string => {
+  const s = v.trim();
+  if (!s.startsWith('[[')) return s; // título que no cabe en un [[enlace]]: va tal cual
+  return s.replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].split('#')[0].trim();
+};
+/** Cómo se guarda un título en una relación: «[[Título]]», salvo si lleva | # [ ] (no caben en un enlace) y entonces tal cual. */
+export const valorRelacion = (t: string): string => (/[|#[\]]/.test(t) ? t : `[[${t}]]`);
 /** Títulos enlazados en un valor de relación. */
 export const titulosRelacion = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []).map(tituloDeRelacion).filter(Boolean);
 
@@ -358,8 +364,12 @@ export function agrupar(def: DefBase, clave: string | undefined, regs: Pagina[])
   const prop = def.propiedades.find((p) => p.clave === clave);
   if (!prop) return [{ valor: null, registros: regs }];
   const valores = prop.tipo === 'seleccion' || prop.tipo === 'multiseleccion' ? (prop.opciones ?? []).map((o) => o.valor) : [...new Set(regs.map((r) => String(r.propiedades[prop.clave] ?? '')).filter(Boolean))];
-  const grupos = valores.map((v) => ({ valor: v as string | null, registros: regs.filter((r) => { const x = r.propiedades[prop.clave]; return Array.isArray(x) ? x.includes(v) : String(x ?? '') === v; }) }));
-  const sin = regs.filter((r) => vacio(r.propiedades[prop.clave]) || (prop.opciones && !valores.some((v) => { const x = r.propiedades[prop.clave]; return Array.isArray(x) ? x.includes(v) : x === v; })));
+  // valores que no son opciones (escritos desde fuera o páginas de una base-consulta): grupo propio, no «Sin …»
+  if (prop.tipo === 'seleccion' || prop.tipo === 'multiseleccion') {
+    for (const r of regs) { const x = r.propiedades[prop.clave]; for (const v of (Array.isArray(x) ? x : [x]).map((y) => String(y ?? '')).filter(Boolean)) if (!valores.includes(v)) valores.push(v); }
+  }
+  const grupos = valores.map((v) => ({ valor: v as string | null, registros: regs.filter((r) => { const x = r.propiedades[prop.clave]; return Array.isArray(x) ? x.map(String).includes(v) : String(x ?? '') === v; }) }));
+  const sin = regs.filter((r) => vacio(r.propiedades[prop.clave]));
   return [{ valor: null, registros: sin }, ...grupos];
 }
 

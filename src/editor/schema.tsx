@@ -36,9 +36,16 @@ function WikiLinkView({ target, anchor, alias }: { target: string; anchor: strin
     e.preventDefault();
     e.stopPropagation();
     // [[#encabezado]] (sin página) es un salto dentro de la página abierta
-    if (!target && anchor) { const r = parsear(location.hash); if (r.s === 'pagina') ir({ ...r, ancla: anchor }); return; }
+    const actual = parsear(location.hash);
+    if (!target && anchor) {
+      if (actual.s !== 'pagina') return;
+      if (actual.ancla === anchor) dispatchEvent(new CustomEvent('telar:saltar', { detail: anchor })); // la dirección ya es esa
+      else ir({ ...actual, ancla: anchor });
+      return;
+    }
     const p = destino ?? (await resolverEnlace(esp, target));
     if (pidePestanaNueva(e)) { usePestanas.getState().abrirEnNueva(esp, p.id); return; }
+    if (anchor && actual.s === 'pagina' && actual.id === p.id && actual.ancla === anchor) { dispatchEvent(new CustomEvent('telar:saltar', { detail: anchor })); return; }
     ir({ s: 'pagina', esp, id: p.id, ancla: anchor || undefined });
   };
   return (
