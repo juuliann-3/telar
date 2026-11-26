@@ -1,12 +1,18 @@
 // Genera src/styles/tokens.css desde replica/design/tokens.json.
 // Ejecutar tras cambiar tokens (p. ej. al rebrandear): npm run tokens
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = resolve(here, '../../replica/design/tokens.json');
 const out = resolve(here, '../src/styles/tokens.css');
+// En el repositorio público (solo app/) no está la carpeta de diseño: se usa el tokens.css ya generado y guardado.
+if (!existsSync(src)) {
+  if (!existsSync(out)) { console.error('Falta src/styles/tokens.css y no hay tokens.json para generarlo'); process.exit(1); }
+  console.log('tokens: sin replica/design/tokens.json, uso el tokens.css guardado');
+  process.exit(0);
+}
 const t = JSON.parse(readFileSync(src, 'utf8'));
 
 const light = [], dark = [], theme = [];
