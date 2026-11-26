@@ -36,7 +36,7 @@ export default function App() {
   switch (ruta.s) {
     case 'espacios': pantalla = <Espacios />; break;
     case 'inicio': pantalla = <Inicio esp={ruta.esp} />; break;
-    case 'pagina': pantalla = <PageScreen esp={ruta.esp} id={ruta.id} />; break;
+    case 'pagina': pantalla = <PageScreen esp={ruta.esp} id={ruta.id} ancla={ruta.ancla} />; break;
     case 'diario': pantalla = <Diario esp={ruta.esp} fecha={ruta.fecha} />; break;
     case 'plantillas': pantalla = <Plantillas esp={ruta.esp} />; break;
     case 'etiquetas': pantalla = <Etiquetas esp={ruta.esp} tag={ruta.tag} />; break;

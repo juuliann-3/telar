@@ -121,3 +121,14 @@ describe('base en línea', () => {
     expect(bloquesMd(mdBloques(md))).toBe(md);
   });
 });
+
+describe('enlaces a encabezado', () => {
+  it('[[#Tema]] dentro de la página se convierte en enlace y vuelve igual', async () => {
+    const { mdBloques, bloquesMd } = await import('./mdblocks');
+    const md = 'ver [[#Tema 3]] y [[Otra#Intro|aquí]]';
+    const b = mdBloques(md);
+    const ics = (b[0] as { content: { type: string; props?: { target: string; anchor: string } }[] }).content.filter((x) => x.type === 'wikilink');
+    expect(ics.map((x) => [x.props!.target, x.props!.anchor])).toEqual([['', 'Tema 3'], ['Otra', 'Intro']]);
+    expect(bloquesMd(b as never)).toBe(md);
+  });
+});

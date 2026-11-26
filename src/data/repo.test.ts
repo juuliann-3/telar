@@ -119,3 +119,13 @@ describe('F3 captura rápida', () => {
     expect(await r.espacioPorDefecto()).toBe(otro);
   });
 });
+
+describe('portada', () => {
+  it('se guarda en el frontmatter y no aparece como propiedad', async () => {
+    const p = await r.crearPagina({ espacioId: esp, titulo: 'Con portada' });
+    await r.actualizarPagina(p.id, { portada: 'degradado-3' });
+    const f = (await r.archivosEspacio(esp)).find((x) => x.ruta.endsWith('/Con portada.md'))!;
+    expect(f.texto).toMatch(/^portada: degradado-3$/m);
+    expect((await db.paginas.get(p.id))!.propiedades).not.toHaveProperty('portada');
+  });
+});

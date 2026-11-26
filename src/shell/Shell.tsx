@@ -1,6 +1,7 @@
 // S02 Shell: barra lateral (S03), cabecera, contenido y panel derecho (S07).
 import { useEffect, type ReactNode } from 'react';
 import { cancelarReposo, enReposo } from '../lib/reposo';
+import { BarraPestanas } from './BarraPestanas';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CalendarDays, ChevronsUpDown, FileStack, Hash, LayoutGrid, Network, PanelLeft, Plus, Search, Settings, Star, Sun, Trash2, Clock,
@@ -171,6 +172,7 @@ export default function Shell({ esp, children, header, panel }: { esp: ID; child
         </>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
+        <BarraPestanas esp={esp} />
         <header className="flex h-11 shrink-0 items-center gap-1 px-2">
           {!barraAbierta && <IconButton label="Abrir barra lateral" onClick={alternarBarra}><PanelLeft /></IconButton>}
           <div className="flex min-w-0 flex-1 items-center gap-1">{header}</div>

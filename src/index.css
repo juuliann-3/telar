@@ -21,3 +21,11 @@
 .anim-pop { animation: pop-in var(--motion-fast) var(--motion-ease); }
 .anim-fade { animation: fade-in var(--motion-base) var(--motion-ease); }
 .anim-slide { animation: slide-in var(--motion-slow) var(--motion-ease); }
+
+/* Portadas: degradados hechos con los colores de etiqueta (cambian solos en modo oscuro) */
+.portada.degradado-1 { background: linear-gradient(135deg, var(--color-tag-blue-bg), var(--color-tag-purple-bg)); }
+.portada.degradado-2 { background: linear-gradient(135deg, var(--color-tag-green-bg), var(--color-tag-blue-bg)); }
+.portada.degradado-3 { background: linear-gradient(135deg, var(--color-tag-orange-bg), var(--color-tag-pink-bg)); }
+.portada.degradado-4 { background: linear-gradient(135deg, var(--color-tag-yellow-bg), var(--color-tag-green-bg)); }
+.portada.degradado-5 { background: linear-gradient(135deg, var(--color-tag-pink-bg), var(--color-tag-purple-bg)); }
+.portada.degradado-6 { background: linear-gradient(135deg, var(--color-tag-gray-bg), var(--color-tag-brown-bg)); }

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 export type Ruta =
   | { s: 'espacios' }                                   // S01
   | { s: 'inicio'; esp: string }                        // S02 sin página
-  | { s: 'pagina'; esp: string; id: string }            // S04 / S15
+  | { s: 'pagina'; esp: string; id: string; ancla?: string } // S04 / S15 (ancla: encabezado al que saltar)
   | { s: 'grafo'; esp: string }                         // S08
   | { s: 'calendario'; esp: string }                    // S17
   | { s: 'diario'; esp: string; fecha: string }         // S18
@@ -27,7 +27,7 @@ export function parsear(hash: string): Ruta {
   if (a === 'ajustes') return { s: 'ajustes', esp };
   if (a === 'w' && esp) {
     switch (b) {
-      case 'p': if (c) return { s: 'pagina', esp, id: c }; break;
+      case 'p': if (c) return parts[4] === '~' && parts[5] ? { s: 'pagina', esp, id: c, ancla: parts.slice(5).join('/') } : { s: 'pagina', esp, id: c }; break;
       case 'grafo': return { s: 'grafo', esp };
       case 'calendario': return { s: 'calendario', esp };
       case 'diario': return { s: 'diario', esp, fecha: c ?? '' };
@@ -52,7 +52,7 @@ export function href(r: Ruta): string {
     case 'publicada': return `#/pub/${e(r.slug)}`;
     case 'ajustes': return r.esp ? `#/w/${r.esp}/ajustes` : '#/ajustes';
     case 'inicio': return `#/w/${r.esp}`;
-    case 'pagina': return `#/w/${r.esp}/p/${r.id}`;
+    case 'pagina': return `#/w/${r.esp}/p/${r.id}${r.ancla ? '/~/' + e(r.ancla) : ''}`;
     case 'diario': return `#/w/${r.esp}/diario/${r.fecha}`;
     case 'etiquetas': return `#/w/${r.esp}/etiquetas${r.tag ? '/' + r.tag.split('/').map(e).join('/') : ''}`;
     default: return `#/w/${r.esp}/${r.s}`;

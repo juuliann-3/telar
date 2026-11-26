@@ -162,7 +162,7 @@ function partirWiki(text: string, styles: Styles): Inline[] {
   const out: Inline[] = [];
   let last = 0;
   for (const m of text.matchAll(WIKI)) {
-    if (m[1] === '!' || !m[2].trim()) continue; // embeds se quedan como texto por ahora
+    if (m[1] === '!' || (!m[2].trim() && !(m[3] ?? '').trim())) continue; // embeds como texto; [[#encabezado]] sí es enlace (dentro de la página)
     if (m.index! > last) out.push({ type: 'text', text: rest(text.slice(last, m.index)), styles: { ...styles } });
     out.push({ type: 'wikilink', props: { target: rest(m[2].trim()), anchor: rest((m[3] ?? '').trim()), alias: rest((m[4] ?? '').trim()) } });
     last = m.index! + m[0].length;

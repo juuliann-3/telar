@@ -9,12 +9,14 @@ import { Menu, Popover, useToast } from '../ui/overlays';
 import { EmptyState } from '../ui/db';
 import { bufferTitulo, teclado, useEstado } from '../lib/estado';
 import { href, ir } from '../lib/router';
+import { AnadirPortada, Portada } from './Portada';
+import { usePestanas } from '../lib/pestanas';
 import Shell from '../shell/Shell';
 import { PanelPagina } from './PanelPagina';
 import { Compartir } from './Compartir';
 import { RegistroProps } from './base/Registro';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { fechaISO } from '../data/text';
+import { fechaISO, normalizar } from '../data/text';
 import { abrirDiaria } from '../data/repo';
 import { nombreArchivo } from '../data/text';
 
@@ -195,7 +197,31 @@ function NavDiaria({ p }: { p: Pagina }) {
   );
 }
 
-export default function PageScreen({ esp, id }: { esp: string; id: string }) {
+/** [[página#encabezado]]: cuando el editor está dibujado, ir al encabezado con ese texto y resaltarlo un momento. */
+function useSaltoAEncabezado(id: string, ancla?: string) {
+  useEffect(() => {
+    if (!ancla) return;
+    const buscado = normalizar(ancla);
+    const t0 = performance.now();
+    let raf = 0;
+    const intentar = () => {
+      const hs = [...document.querySelectorAll<HTMLElement>('.editor-notas [data-content-type="heading"]')];
+      const h = hs.find((x) => normalizar(x.textContent ?? '') === buscado) ?? hs.find((x) => normalizar(x.textContent ?? '').startsWith(buscado));
+      if (h) {
+        const bloque = (h.closest('[data-node-type="blockOuter"]') as HTMLElement | null) ?? h;
+        bloque.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        bloque.classList.add('salto-resaltado');
+        setTimeout(() => bloque.classList.remove('salto-resaltado'), 1800);
+        return;
+      }
+      if (performance.now() - t0 < 4000) raf = requestAnimationFrame(intentar);
+    };
+    raf = requestAnimationFrame(intentar);
+    return () => cancelAnimationFrame(raf);
+  }, [id, ancla]);
+}
+
+export default function PageScreen({ esp, id, ancla }: { esp: string; id: string; ancla?: string }) {
   const p = useLiveQuery(() => db.paginas.get(id).then((x) => x ?? null), [id]);
   const todas = useLiveQuery(() => db.paginas.where('espacioId').equals(esp).toArray(), [esp]) ?? [];
   const { alternarPanel, panelAbierto } = useEstado();
@@ -204,6 +230,8 @@ export default function PageScreen({ esp, id }: { esp: string; id: string }) {
   const [compartir, setCompartir] = useState(false);
 
   useEffect(() => { if (p) { actualizarPagina(p.id, { vistaEn: Date.now() }); document.title = `${p.titulo || 'Sin título'} · Telar`; } }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSaltoAEncabezado(id, ancla);
+  useEffect(() => { if (p && p.espacioId === esp && !p.enPapeleraEn) usePestanas.getState().seguir(esp, p.id); }, [p?.id, esp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (p === undefined) return <Shell esp={esp}><div className="mx-auto max-w-(--layout-content) px-5 pt-16 md:px-24"><div className="h-12 w-2/3 animate-pulse rounded-md bg-surface" /><div className="mt-6 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-4 animate-pulse rounded-xs bg-surface" />)}</div></div></Shell>;
   if (p === null || p.espacioId !== esp) {
@@ -254,7 +282,8 @@ export default function PageScreen({ esp, id }: { esp: string; id: string }) {
           <Button size="sm" variant="ghost" className="text-on-accent hover:bg-transparent hover:underline" onClick={async () => { if (confirm('¿Borrar del todo? No se puede deshacer.')) { await borrarDefinitivo(p.id); ir({ s: 'papelera', esp }); } }}>Borrar del todo</Button>
         </div>
       )}
-      <article className={`mx-auto px-5 pb-40 pt-8 md:px-12 lg:pt-16 ${p.base ? 'max-w-(--layout-content-wide)' : 'max-w-(--layout-content) lg:px-0'}`}>
+      <Portada p={p} />
+      <article className={`mx-auto px-5 pb-40 md:px-12 ${p.portada ? 'pt-4' : 'pt-8 lg:pt-16'} ${p.base ? 'max-w-(--layout-content-wide)' : 'max-w-(--layout-content) lg:px-0'}`}>
         <div className="group/head mb-1 flex items-center gap-2">
           <Popover trigger={
             p.icono
@@ -266,6 +295,7 @@ export default function PageScreen({ esp, id }: { esp: string; id: string }) {
             </div>
             {p.icono && <Button size="sm" variant="ghost" className="mt-2 w-full" onClick={() => actualizarPagina(p.id, { icono: undefined })}>Quitar icono</Button>}
           </Popover>
+          {!p.portada && !p.enPapeleraEn && <AnadirPortada p={p} />}
         </div>
         {p.esPlantilla === 1 && <p className="mb-2 text-sm text-text-muted">Plantilla · variables: <code className="rounded-xs bg-surface px-1">{'{{fecha}}'}</code> <code className="rounded-xs bg-surface px-1">{'{{hora}}'}</code> <code className="rounded-xs bg-surface px-1">{'{{titulo}}'}</code></p>}
         {p.fechaDiaria && <NavDiaria p={p} />}

@@ -3,7 +3,8 @@ import { createReactBlockSpec, createReactInlineContentSpec } from '@blocknote/r
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, Info, Lightbulb, StickyNote, FileCode2 } from 'lucide-react';
 import { actual } from '../lib/estado';
-import { ir } from '../lib/router';
+import { ir, parsear } from '../lib/router';
+import { pidePestanaNueva, usePestanas } from '../lib/pestanas';
 import { buscarPorTitulo, resolverEnlace } from '../data/repo';
 import { lazy, Suspense } from 'react';
 
@@ -28,23 +29,28 @@ export const BaseEmbed = createReactBlockSpec(
 /* ---------- [[enlace]] en línea ---------- */
 function WikiLinkView({ target, anchor, alias }: { target: string; anchor: string; alias: string }) {
   const esp = actual.espacioId;
-  const destino = useLiveQuery(() => (esp ? buscarPorTitulo(esp, target).then((p) => p ?? null) : null), [esp, target]);
-  const missing = destino === null;
+  const destino = useLiveQuery(() => (esp && target ? buscarPorTitulo(esp, target).then((p) => p ?? null) : null), [esp, target]);
+  const interno = !target && !!anchor; // [[#encabezado]]: salto dentro de esta página
+  const missing = destino === null && !interno;
   const abrir = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    // [[#encabezado]] (sin página) es un salto dentro de la página abierta
+    if (!target && anchor) { const r = parsear(location.hash); if (r.s === 'pagina') ir({ ...r, ancla: anchor }); return; }
     const p = destino ?? (await resolverEnlace(esp, target));
-    ir({ s: 'pagina', esp, id: p.id });
+    if (pidePestanaNueva(e)) { usePestanas.getState().abrirEnNueva(esp, p.id); return; }
+    ir({ s: 'pagina', esp, id: p.id, ancla: anchor || undefined });
   };
   return (
     <a
       href="#"
       onClick={abrir}
+      onAuxClick={(e) => { if (e.button === 1) abrir(e); }}
       data-wikilink={target}
-      title={missing ? `«${target}» no existe todavía: clic para crearla` : target + (anchor ? ` › ${anchor}` : '')}
+      title={interno ? `Ir a «${anchor}»` : missing ? `«${target}» no existe todavía: clic para crearla` : target + (anchor ? ` › ${anchor}` : '')}
       className={missing ? 'wikilink wikilink-missing' : 'wikilink'}
     >
-      {alias || target + (anchor ? ` › ${anchor}` : '')}
+      {alias || (interno ? `› ${anchor}` : target + (anchor ? ` › ${anchor}` : ''))}
     </a>
   );
 }

@@ -128,3 +128,64 @@ describe('F7 colores propios', () => {
     expect(files.find((f) => f.ruta.endsWith('/Tareas.md'))!.texto).toMatch(/color: pink/);
   });
 });
+
+describe('relación entre bases', () => {
+  it('guarda [[Título]], cuenta como enlace, se renombra y se filtra', async () => {
+    const proyectos = await b.crearBase(esp, null, 'Proyectos');
+    const web = await b.crearRegistro(proyectos.id, { [b.TITULO]: 'Web personal' });
+    const tareas = await b.crearBase(esp, null, 'Tareas');
+    const k = await b.anadirPropiedad(tareas.id, '', 'relacion', { baseDestino: proyectos.id });
+    const def = (await db.paginas.get(tareas.id))!.base!.propiedades.find((p) => p.clave === k)!;
+    expect(def).toMatchObject({ nombre: 'Relación', tipo: 'relacion', baseDestino: proyectos.id });
+    const t1 = await b.crearRegistro(tareas.id, { [b.TITULO]: 'Diseñar', [k]: b.convertir(['Web personal'], 'relacion') });
+    expect((await db.paginas.get(t1.id))!.propiedades[k]).toEqual(['[[Web personal]]']);
+    // archivo: lista YAML con el enlace
+    const f = (await r.archivosEspacio(esp)).find((x) => x.ruta.endsWith('/Diseñar.md'))!.texto;
+    expect(f).toContain('[[Web personal]]');
+    // backlinks: la tarea aparece en el proyecto
+    expect((await r.backlinks((await db.paginas.get(web.id))!)).map((x) => x.pagina.titulo)).toContain('Diseñar');
+    // renombrar el proyecto actualiza la relación
+    await r.renombrarPagina(web.id, 'Mi web');
+    expect((await db.paginas.get(t1.id))!.propiedades[k]).toEqual(['[[Mi web]]']);
+    // filtro «contiene»
+    const vista = { ...(await db.paginas.get(tareas.id))!.base!.vistas[0], filtros: [{ clave: k, op: 'contiene' as const, valor: 'mi w' }] };
+    const regs = await b.registros(tareas.id);
+    expect(b.consultar((await db.paginas.get(tareas.id))!.base!, vista, regs).map((x) => x.titulo)).toEqual(['Diseñar']);
+    expect(b.titulosRelacion(['[[A|alias]]', 'B'])).toEqual(['A', 'B']);
+  });
+});
+
+describe('bases sobre todas las páginas (consulta)', () => {
+  it('filtra por etiqueta (anidada), carpeta y propiedad; crea páginas que cumplen; no toca datos ajenos', async () => {
+    const proy = await r.crearPagina({ espacioId: esp, titulo: 'Proyectos' });
+    const a = await r.crearPagina({ espacioId: esp, padreId: proy.id, titulo: 'Web', cuerpo: '#proyecto/web', propiedades: { estado: 'En curso', horas: 4 } });
+    await r.crearPagina({ espacioId: esp, titulo: 'Suelta', cuerpo: '#proyecto', propiedades: { estado: 'Hecho' } });
+    await r.crearPagina({ espacioId: esp, padreId: proy.id, titulo: 'Sin etiqueta' });
+    await r.crearPagina({ espacioId: esp, titulo: 'Plantilla', cuerpo: '#proyecto', esPlantilla: true });
+    const base = await b.crearBase(esp, null, 'Todo lo de proyectos');
+    await b.ponerOrigen(base.id, { tipo: 'consulta', etiqueta: '#proyecto' });
+    expect((await b.registros(base.id)).map((p) => p.titulo).sort()).toEqual(['Suelta', 'Web']);
+    await b.ponerOrigen(base.id, { tipo: 'consulta', etiqueta: 'proyecto', dentroDe: proy.id });
+    expect((await b.registros(base.id)).map((p) => p.titulo)).toEqual(['Web']);
+    await b.ponerOrigen(base.id, { tipo: 'consulta', conPropiedad: 'estado' });
+    const regs = await b.registros(base.id);
+    expect(regs.map((p) => p.titulo).sort()).toEqual(['Suelta', 'Web']);
+    // sugerencias de columnas con tipo
+    const def = (await db.paginas.get(base.id))!.base!;
+    const sug = b.propiedadesSugeridas({ ...def, propiedades: [] }, regs);
+    // dos valores distintos en dos páginas no bastan para deducir una selección: queda como texto
+    expect(sug).toEqual([{ clave: 'estado', tipo: 'texto' }, { clave: 'horas', tipo: 'numero' }]);
+    // crear desde la consulta: nace cumpliéndola
+    await b.ponerOrigen(base.id, { tipo: 'consulta', etiqueta: 'proyecto', dentroDe: proy.id });
+    const nueva = await b.crearRegistro(base.id, { [b.TITULO]: 'Nueva' });
+    expect(nueva.padreId).toBe(proy.id);
+    expect(nueva.propiedades.tags).toEqual(['proyecto']);
+    expect((await b.registros(base.id)).map((p) => p.titulo).sort()).toEqual(['Nueva', 'Web']);
+    // borrar la columna no borra el dato de la nota
+    await b.borrarPropiedad(base.id, 'estado');
+    expect((await db.paginas.get(a.id))!.propiedades.estado).toBe('En curso');
+    // el origen viaja en el frontmatter de la base
+    const f = (await r.archivosEspacio(esp)).find((x) => x.ruta.endsWith('/Todo lo de proyectos.md'))!.texto;
+    expect(f).toMatch(/origen:\n\s+tipo: consulta/);
+  });
+});

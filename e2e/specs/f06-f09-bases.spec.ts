@@ -22,7 +22,7 @@ test.describe('F06 Crear una base y añadir registros', () => {
     await page.getByLabel('Título del registro').fill('Primera tarea');
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: /^Estado: vacío/i }).click();
-    await page.getByRole('option', { name: /En curso/ }).getByRole('button').first().click();
+    await page.getByRole('button', { name: 'En curso', exact: true, pressed: false }).click();
     await page.getByRole('button', { name: 'Cerrar' }).click();
     await expect(fila(page, 'Primera tarea')).toContainText('En curso');
   });

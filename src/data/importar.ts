@@ -66,7 +66,7 @@ export async function importarBoveda(nombre: string, entrada: ArchivoImport[] | 
     paginas.set(sinExt, {
       id: ulid(), espacioId: esp.id, titulo, tituloNorm: normalizar(titulo), padreId: null,
       orden: typeof meta.orden === 'number' ? meta.orden : paginas.size + 1,
-      icono: typeof meta.icono === 'string' ? meta.icono : undefined, propiedades, cuerpo: cuerpo.replace(/\s+$/, ''),
+      icono: typeof meta.icono === 'string' ? meta.icono : undefined, portada: typeof meta.portada === 'string' ? meta.portada : undefined, propiedades, cuerpo: cuerpo.replace(/\s+$/, ''),
       esPlantilla: esPlantilla ? 1 : 0, fechaDiaria, favorita: meta.favorita ? 1 : 0, enPapeleraEn: null,
       creadoEn: ahora, actualizadoEn: ahora,
       ...(meta.base && typeof meta.base === 'object' ? { base: meta.base as DefBase } : {}),

@@ -33,7 +33,9 @@ export async function indexar(p: Pagina) {
   await db.enlaces.where('origenId').equals(p.id).delete();
   await db.etiquetas.where('paginaId').equals(p.id).delete();
   if (p.enPapeleraEn) { busqueda.quitar(p); return; }
-  const enl = extraerEnlaces(p.cuerpo).map((r) => ({ espacioId: p.espacioId, origenId: p.id, destinoNorm: normalizar(r.destino), texto: r.texto, ancla: r.ancla, alias: r.alias }));
+  // los [[enlaces]] de las propiedades (relaciones entre bases) cuentan como enlaces: backlinks, grafo y renombrado
+  const textoProps = Object.values(p.propiedades).flatMap((v) => (Array.isArray(v) ? v : [v])).filter((v): v is string => typeof v === 'string' && v.includes('[[')).join('\n');
+  const enl = extraerEnlaces(p.cuerpo + (textoProps ? '\n' + textoProps : '')).map((r) => ({ espacioId: p.espacioId, origenId: p.id, destinoNorm: normalizar(r.destino), texto: r.texto, ancla: r.ancla, alias: r.alias }));
   if (enl.length) await db.enlaces.bulkAdd(enl);
   const tagsProp = Array.isArray(p.propiedades.tags) ? (p.propiedades.tags as unknown[]).map(String) : [];
   const tags = [...new Set([...extraerEtiquetas(p.cuerpo), ...tagsProp.map((t) => t.replace(/^#/, ''))])];
@@ -109,7 +111,7 @@ export async function guardarCuerpo(id: ID, cuerpo: string) {
   });
 }
 
-export async function actualizarPagina(id: ID, cambios: Partial<Pick<Pagina, 'icono' | 'propiedades' | 'favorita' | 'vistaEn'>>) {
+export async function actualizarPagina(id: ID, cambios: Partial<Pick<Pagina, 'icono' | 'portada' | 'propiedades' | 'favorita' | 'vistaEn'>>) {
   await db.transaction('rw', [db.paginas, db.enlaces, db.etiquetas], async () => {
     const p = await db.paginas.get(id);
     if (!p) return;
@@ -135,8 +137,14 @@ export async function renombrarPagina(id: ID, titulo: string): Promise<number> {
         const o = await db.paginas.get(oid);
         if (!o) continue;
         const cuerpo = renombrarEnlaces(o.cuerpo, p.titulo, nuevo);
-        if (cuerpo !== o.cuerpo) {
-          const n = { ...o, cuerpo, actualizadoEn: ahora() };
+        // también en las propiedades (relaciones: «[[Viejo]]» → «[[Nuevo]]»)
+        let propsCambian = false;
+        const propiedades = Object.fromEntries(Object.entries(o.propiedades).map(([k, v]) => {
+          const cambia = (x: unknown) => { if (typeof x !== 'string' || !x.includes('[[')) return x; const y = renombrarEnlaces(x, p.titulo, nuevo); if (y !== x) propsCambian = true; return y; };
+          return [k, Array.isArray(v) ? v.map(cambia) : cambia(v)];
+        }));
+        if (cuerpo !== o.cuerpo || propsCambian) {
+          const n = { ...o, cuerpo, propiedades, actualizadoEn: ahora() };
           await db.paginas.put(n);
           await indexar(n);
           tocadas++;
@@ -333,6 +341,7 @@ export function archivoDe(p: Pagina, tituloEnMeta?: string): string {
   const meta: Record<string, unknown> = { id: p.id };
   if (tituloEnMeta) meta.titulo = tituloEnMeta;
   if (p.icono) meta.icono = p.icono;
+  if (p.portada) meta.portada = p.portada;
   if (p.orden) meta.orden = p.orden;
   if (p.esPlantilla) meta.plantilla = true;
   if (p.favorita) meta.favorita = true;

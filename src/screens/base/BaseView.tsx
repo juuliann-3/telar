@@ -9,7 +9,7 @@ import {
 import { db, type Pagina } from '../../data/db';
 import {
   OPS, TITULO, NOMBRE_TIPO, NOMBRE_VISTA, agrupar, anadirPropiedad, anadirVista, borrarPropiedad, borrarVista, cambiarTipo, colorFila, colorOpcion, consultar,
-  crearRegistro, editarVista, guardarDef, renombrarPropiedad, setValor, resumir, resumenesPara, NOMBRE_RESUMEN, type TipoResumen, type DefProp, type Filtro, type TipoProp, type TipoVista, type Vista,
+  crearRegistro, editarVista, guardarDef, registros, esConsulta, ponerOrigen, propiedadesSugeridas, anadirSugeridas, NOMBRE_TIPO as NT, type Origen, renombrarPropiedad, setValor, resumir, resumenesPara, NOMBRE_RESUMEN, type TipoResumen, type DefProp, type Filtro, type TipoProp, type TipoVista, type Vista,
 } from '../../data/bases';
 import { Button, IconButton, Pill, filaCls, type PillColor } from '../../ui/base';
 import { ContextMenu, Menu, useToast } from '../../ui/overlays';
@@ -104,12 +104,57 @@ function Ordenar({ base, vista, props }: { base: Pagina; vista: Vista; props: De
   );
 }
 
-function OpcionesVista({ base, vista, props, plantillas }: { base: Pagina; vista: Vista; props: DefProp[]; plantillas: Pagina[] }) {
+/** Frase que explica qué páginas muestra una base-consulta. */
+export function describirOrigen(o: Origen, tituloDentro?: string): string {
+  const partes: string[] = [];
+  if (o.etiqueta?.trim()) partes.push(`tienen la etiqueta #${o.etiqueta.trim().replace(/^#/, '')}`);
+  if (o.dentroDe) partes.push(`están dentro de «${tituloDentro || 'una página'}»`);
+  if (o.conPropiedad?.trim()) partes.push(`tienen la propiedad «${o.conPropiedad.trim()}»`);
+  return partes.length ? `Muestra las páginas que ${partes.join(' y ')}.` : 'Muestra todas las páginas del espacio.';
+}
+
+/** «Qué páginas muestra»: sus subpáginas o una consulta sobre todo el espacio. */
+function OrigenBase({ base, regs }: { base: Pagina; regs: Pagina[] }) {
+  const def = base.base!;
+  const o = def.origen;
+  const paginas = useLiveQuery(async () => (await db.paginas.where('espacioId').equals(base.espacioId).toArray()).filter((p) => !p.enPapeleraEn && !p.base && !p.esPlantilla && !p.fechaDiaria).sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')), [base.espacioId]) ?? [];
+  const cambiar = (c: Partial<Origen>) => ponerOrigen(base.id, { tipo: 'consulta', ...(o ?? {}), ...c });
+  const sugeridas = esConsulta(def) ? propiedadesSugeridas(def, regs) : [];
+  return (
+    <fieldset className="flex flex-col gap-1.5 rounded-md border border-border p-2 text-xs">
+      <legend className="px-1 text-text-muted">Qué páginas muestra</legend>
+      <label className="flex items-center gap-2 text-sm"><input type="radio" name={`origen-${base.id}`} checked={!o} onChange={() => ponerOrigen(base.id, undefined)} className="accent-(--accent)" /> Sus subpáginas</label>
+      <label className="flex items-center gap-2 text-sm"><input type="radio" name={`origen-${base.id}`} checked={!!o} onChange={() => cambiar({})} className="accent-(--accent)" /> Páginas de todo el espacio que…</label>
+      {o && (
+        <div className="flex flex-col gap-1.5 pl-5">
+          <label className="flex flex-col gap-0.5 text-text-muted">tengan la etiqueta
+            <input className={cn(sel, 'text-text')} placeholder="#proyecto" defaultValue={o.etiqueta ?? ''} key={'e' + (o.etiqueta ?? '')} onBlur={(e) => cambiar({ etiqueta: e.target.value.trim().replace(/^#/, '') || undefined })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          </label>
+          <label className="flex flex-col gap-0.5 text-text-muted">estén dentro de
+            <select className={cn(sel, 'text-text')} value={o.dentroDe ?? ''} onChange={(e) => cambiar({ dentroDe: e.target.value || undefined })}>
+              <option value="">cualquier sitio</option>{paginas.map((p) => <option key={p.id} value={p.id}>{p.titulo || 'Sin título'}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-0.5 text-text-muted">tengan la propiedad
+            <input className={cn(sel, 'text-text')} placeholder="estado" defaultValue={o.conPropiedad ?? ''} key={'p' + (o.conPropiedad ?? '')} onBlur={(e) => cambiar({ conPropiedad: e.target.value.trim() || undefined })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          </label>
+          <p className="text-text-muted">{regs.length} página{regs.length === 1 ? '' : 's'}. Las condiciones se suman.</p>
+          {sugeridas.length > 0 && (
+            <Button size="sm" onClick={() => anadirSugeridas(base.id, sugeridas, regs)}>Añadir sus propiedades como columnas ({sugeridas.map((s) => `${s.clave}: ${NT[s.tipo].toLowerCase()}`).join(', ')})</Button>
+          )}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function OpcionesVista({ base, vista, props, plantillas, regs }: { base: Pagina; vista: Vista; props: DefProp[]; plantillas: Pagina[]; regs: Pagina[] }) {
   const visibles = vista.visibles ?? props.map((p) => p.clave);
   const alternar = (k: string) => editarVista(base.id, vista.id, { visibles: visibles.includes(k) ? visibles.filter((x) => x !== k) : [...visibles, k] });
   return (
-    <Pop align="end" className="w-64" trigger={<IconButton label="Opciones de la vista"><MoreHorizontal /></IconButton>}>
-      <div className="flex flex-col gap-3">
+    <Pop align="end" className="w-72" trigger={<IconButton label="Opciones de la vista"><MoreHorizontal /></IconButton>}>
+      <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto">
+        <OrigenBase base={base} regs={regs} />
         <label className="flex flex-col gap-1 text-xs text-text-muted">Nombre de la vista
           <input className={cn(sel, 'text-text')} defaultValue={vista.nombre} key={vista.nombre} onBlur={(e) => e.target.value.trim() && editarVista(base.id, vista.id, { nombre: e.target.value.trim() })} />
         </label>
@@ -174,7 +219,7 @@ function CabeceraColumna({ base, def }: { base: Pagina; def: DefProp }) {
       <div className="flex flex-col gap-1">
         <input aria-label="Nombre de la propiedad" className={sel} value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => renombrarPropiedad(base.id, def.clave, nombre)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
         <p className="mt-1 px-1 text-xs text-text-muted">Tipo</p>
-        {(Object.keys(NOMBRE_TIPO) as TipoProp[]).map((t) => (
+        {(Object.keys(NOMBRE_TIPO) as TipoProp[]).filter((t) => t !== 'relacion' || def.tipo === 'relacion').map((t) => (
           <button key={t} onClick={() => t !== def.tipo && cambiarTipo(base.id, def.clave, t)} className={cn('flex h-7 items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-hover [&_svg]:size-4', t === def.tipo && 'bg-surface-active')}>
             {iconoTipo[t]}{NOMBRE_TIPO[t]}
           </button>
@@ -190,14 +235,35 @@ function CabeceraColumna({ base, def }: { base: Pagina; def: DefProp }) {
 
 function NuevaPropiedad({ base, onCreada }: { base: Pagina; onCreada?: (k: string) => void }) {
   const [nombre, setNombre] = useState('');
+  const [eligiendoBase, setEligiendoBase] = useState(false);
+  const bases = useLiveQuery(async () => (eligiendoBase ? (await db.paginas.where('espacioId').equals(base.espacioId).toArray()).filter((p) => p.base && !p.enPapeleraEn) : []), [eligiendoBase, base.espacioId]) ?? [];
+  const crear = async (t: TipoProp, baseDestino?: string) => {
+    const destino = bases.find((b) => b.id === baseDestino);
+    const k = await anadirPropiedad(base.id, nombre || (destino ? destino.titulo : NOMBRE_TIPO[t]), t, { baseDestino });
+    setNombre(''); setEligiendoBase(false); onCreada?.(k);
+  };
   return (
     <Pop align="end" className="w-60" trigger={<IconButton label="Añadir propiedad"><Plus /></IconButton>}>
       <input autoFocus aria-label="Nombre de la nueva propiedad" placeholder="Nombre" className={cn(sel, 'mb-2 w-full')} value={nombre} onChange={(e) => setNombre(e.target.value)} />
-      <p className="mb-1 px-1 text-xs text-text-muted">Elige el tipo para crearla</p>
-      {(Object.keys(NOMBRE_TIPO) as TipoProp[]).map((t) => (
-        <button key={t} onClick={async () => { const k = await anadirPropiedad(base.id, nombre || NOMBRE_TIPO[t], t); setNombre(''); onCreada?.(k); }}
-          className="flex h-7 w-full items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-hover [&_svg]:size-4">{iconoTipo[t]}{NOMBRE_TIPO[t]}</button>
-      ))}
+      {eligiendoBase ? (
+        <>
+          <p className="mb-1 px-1 text-xs text-text-muted">¿Con qué base se relaciona?</p>
+          {bases.map((b) => (
+            <button key={b.id} onClick={() => crear('relacion', b.id)} className="flex h-7 w-full items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-hover">
+              <span className="w-4 text-center">{b.icono ?? '🗃️'}</span><span className="truncate">{b.titulo || 'Sin título'}{b.id === base.id ? ' (esta misma)' : ''}</span>
+            </button>
+          ))}
+          <button onClick={() => setEligiendoBase(false)} className="mt-1 h-7 w-full rounded-sm px-1 text-left text-xs text-text-muted hover:bg-surface-hover">← Volver a los tipos</button>
+        </>
+      ) : (
+        <>
+          <p className="mb-1 px-1 text-xs text-text-muted">Elige el tipo para crearla</p>
+          {(Object.keys(NOMBRE_TIPO) as TipoProp[]).map((t) => (
+            <button key={t} onClick={() => (t === 'relacion' ? setEligiendoBase(true) : crear(t))}
+              className="flex h-7 w-full items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-hover [&_svg]:size-4">{iconoTipo[t]}{NOMBRE_TIPO[t]}{t === 'relacion' && <span className="ml-auto text-xs text-text-muted">…</span>}</button>
+          ))}
+        </>
+      )}
     </Pop>
   );
 }
@@ -470,11 +536,8 @@ function Galeria({ base, vista, props, regs, abrir, nuevo }: VP) {
 /* ---------------- contenedor ---------------- */
 export default function BaseView({ baseId, embebida }: { baseId: string; embebida?: boolean }) {
   const base = useLiveQuery(() => db.paginas.get(baseId).then((p) => p ?? null), [baseId]);
-  const regs = useLiveQuery(async () => {
-    const b = await db.paginas.get(baseId);
-    if (!b) return [];
-    return (await db.paginas.where('[espacioId+padreId]').equals([b.espacioId, baseId]).toArray()).filter((p) => !p.enPapeleraEn);
-  }, [baseId]);
+  const regs = useLiveQuery(() => registros(baseId), [baseId]);
+  const tituloDentro = useLiveQuery(async () => { const d = base?.base?.origen?.dentroDe; return d ? (await db.paginas.get(d))?.titulo ?? '' : ''; }, [base?.base?.origen?.dentroDe]);
   const plantillas = useLiveQuery(async () => (base ? (await db.paginas.where('[espacioId+esPlantilla]').equals([base.espacioId, 1]).toArray()).filter((t) => !t.enPapeleraEn) : []), [base?.espacioId]) ?? [];
   const [vistaId, setVistaId] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -514,7 +577,7 @@ export default function BaseView({ baseId, embebida }: { baseId: string; embebid
         <div className="flex items-center gap-0.5 py-1">
           <Filtros base={base} vista={vista} props={def.propiedades} />
           <Ordenar base={base} vista={vista} props={def.propiedades} />
-          <OpcionesVista base={base} vista={vista} props={def.propiedades} plantillas={plantillas} />
+          <OpcionesVista base={base} vista={vista} props={def.propiedades} plantillas={plantillas} regs={regs} />
           <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={() => nuevo()}>Nuevo</Button>
         </div>
       </div>
@@ -530,7 +593,9 @@ export default function BaseView({ baseId, embebida }: { baseId: string; embebid
       )}
       <div className="pt-2">
         {regs.length === 0 && vista.tipo !== 'calendario' ? (
-          <EmptyState icon={<Plus />} title="Esta base está vacía" text="Cada registro es una página con sus propiedades." action={<Button variant="primary" onClick={() => nuevo()}>Crear el primero</Button>} />
+          esConsulta(def)
+            ? <EmptyState icon={<Filter />} title="Ninguna página cumple estas condiciones" text={describirOrigen(def.origen, tituloDentro)} action={<Button variant="primary" onClick={() => nuevo()}>Crear una que las cumpla</Button>} />
+            : <EmptyState icon={<Plus />} title="Esta base está vacía" text="Cada registro es una página con sus propiedades." action={<Button variant="primary" onClick={() => nuevo()}>Crear el primero</Button>} />
         ) : filas.length === 0 && vista.tipo !== 'calendario' ? (
           <EmptyState icon={<Filter />} title="Ningún registro cumple los filtros" action={<Button onClick={() => editarVista(base.id, vista.id, { filtros: [] })}>Quitar filtros</Button>} />
         ) : vista.tipo === 'tabla' ? <Tabla {...props} />

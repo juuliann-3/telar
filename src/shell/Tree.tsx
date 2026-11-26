@@ -1,7 +1,8 @@
 // S03 Árbol de páginas: anidar y reordenar arrastrando, menú contextual, renombrar en línea y teclado.
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
-import { ChevronRight, Copy, FilePlus2, FileText, MoreHorizontal, Pencil, Plus, Star, StarOff, Trash2, CornerUpLeft, Table2, FolderInput, ArrowUp, ArrowDown, GripVertical, Home } from 'lucide-react';
+import { ExternalLink, ChevronRight, Copy, FilePlus2, FileText, MoreHorizontal, Pencil, Plus, Star, StarOff, Trash2, CornerUpLeft, Table2, FolderInput, ArrowUp, ArrowDown, GripVertical, Home } from 'lucide-react';
 import { CommandPalette, type CommandItem } from '../ui/lists';
+import { pidePestanaNueva, usePestanas } from '../lib/pestanas';
 import { cn } from '../ui/cn';
 import { IconButton } from '../ui/base';
 import { ContextMenu, Menu, useToast, type MenuItem } from '../ui/overlays';
@@ -75,6 +76,7 @@ export function Tree({ espacioId, paginas, actualId, onNavegar }: { espacioId: I
   };
 
   const menu = (p: Pagina): MenuItem[] => [
+    { label: 'Abrir en pestaña nueva', icon: <ExternalLink />, shortcut: 'Ctrl clic', onSelect: () => usePestanas.getState().abrirEnNueva(espacioId, p.id) },
     { label: 'Nueva subpágina', icon: <FilePlus2 />, onSelect: () => nueva(p.id) },
     { label: 'Nueva base de datos dentro', icon: <Table2 />, onSelect: async () => { const b = await crearBase(espacioId, p.id); setAbiertos((s) => new Set([...s, p.id])); abrir(b.id); } },
     { label: 'Renombrar', icon: <Pencil />, shortcut: 'F2', onSelect: () => setRenombrando(p.id) },
@@ -148,7 +150,8 @@ export function Tree({ espacioId, paginas, actualId, onNavegar }: { espacioId: I
             onDragOver={(e) => { if (!arrastrando || arrastrando === p.id) return; e.preventDefault(); const z = zonaDe(e, e.currentTarget); if (d !== z) setDestino({ id: p.id, zona: z }); }}
             onDragLeave={() => setDestino((x) => (x?.id === p.id ? null : x))}
             onDrop={(e) => { e.preventDefault(); soltar(p, zonaDe(e, e.currentTarget)); }}
-            onClick={() => abrir(p.id)}
+            onClick={(e) => (pidePestanaNueva(e) ? usePestanas.getState().abrirEnNueva(espacioId, p.id) : abrir(p.id))}
+            onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); usePestanas.getState().abrirEnNueva(espacioId, p.id); } }}
             onKeyDown={(e) => renombrando !== p.id && onKey(e, p, visibles)}
             className={cn(
               'group relative flex h-7 cursor-pointer items-center gap-1 rounded-sm pr-1 text-sm text-text-muted outline-offset-[-2px] hover:bg-surface-hover',

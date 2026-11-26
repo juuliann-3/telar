@@ -7,9 +7,9 @@ import { crearPagina, indexar } from './repo';
 import { normalizar } from './text';
 import type { PillColor } from '../ui/base';
 
-export type TipoProp = 'texto' | 'numero' | 'seleccion' | 'multiseleccion' | 'fecha' | 'casilla' | 'url';
+export type TipoProp = 'texto' | 'numero' | 'seleccion' | 'multiseleccion' | 'fecha' | 'casilla' | 'url' | 'relacion';
 export interface Opcion { valor: string; color: PillColor }
-export interface DefProp { clave: string; nombre: string; tipo: TipoProp; opciones?: Opcion[] }
+export interface DefProp { clave: string; nombre: string; tipo: TipoProp; opciones?: Opcion[]; baseDestino?: ID /* relación: id de la base enlazada */ }
 export type TipoVista = 'tabla' | 'tablero' | 'calendario' | 'lista' | 'galeria';
 export type Op = 'contiene' | 'no_contiene' | 'es' | 'no_es' | 'vacio' | 'no_vacio' | 'mayor' | 'menor' | 'antes' | 'despues';
 export interface Filtro { clave: string; op: Op; valor?: string | number | boolean }
@@ -22,12 +22,15 @@ export interface Vista {
   plegados?: string[]; // grupos plegados en la tabla
   colorFilas?: string; // F7: propiedad de selección que da color a filas y tarjetas
 }
-export interface DefBase { propiedades: DefProp[]; vistas: Vista[]; plantilla?: ID }
+/** De dónde salen los registros: sus subpáginas (por defecto) o las páginas del espacio que cumplan todas las condiciones dadas. */
+export interface Origen { tipo: 'consulta'; etiqueta?: string; dentroDe?: ID; conPropiedad?: string }
+export interface DefBase { propiedades: DefProp[]; vistas: Vista[]; plantilla?: ID; origen?: Origen }
+export const esConsulta = (d?: DefBase | null): d is DefBase & { origen: Origen } => d?.origen?.tipo === 'consulta';
 
 export const TITULO = '__titulo'; // clave virtual de la columna de título
 
 export const NOMBRE_TIPO: Record<TipoProp, string> = {
-  texto: 'Texto', numero: 'Número', seleccion: 'Selección', multiseleccion: 'Selección múltiple', fecha: 'Fecha', casilla: 'Casilla', url: 'Enlace',
+  texto: 'Texto', numero: 'Número', seleccion: 'Selección', multiseleccion: 'Selección múltiple', fecha: 'Fecha', casilla: 'Casilla', url: 'Enlace', relacion: 'Relación',
 };
 export const NOMBRE_VISTA: Record<TipoVista, string> = { tabla: 'Tabla', tablero: 'Tablero', calendario: 'Calendario', lista: 'Lista', galeria: 'Galería' };
 const COLORES: PillColor[] = ['gray', 'blue', 'green', 'yellow', 'orange', 'red', 'purple', 'pink', 'brown'];
@@ -63,14 +66,83 @@ export async function guardarDef(baseId: ID, cambiar: (d: DefBase) => DefBase) {
 export async function registros(baseId: ID): Promise<Pagina[]> {
   const b = await db.paginas.get(baseId);
   if (!b) return [];
-  return (await db.paginas.where('espacioId').equals(b.espacioId).toArray()).filter((p) => p.padreId === baseId && !p.enPapeleraEn);
+  if (!esConsulta(b.base)) return (await db.paginas.where('[espacioId+padreId]').equals([b.espacioId, baseId]).toArray()).filter((p) => !p.enPapeleraEn);
+  return paginasDeConsulta(b.espacioId, b.base.origen, baseId);
+}
+
+/** Páginas del espacio que cumplen el origen de una base-consulta (sin plantillas, papelera ni otras bases). */
+export async function paginasDeConsulta(espacioId: ID, o: Origen, excluir?: ID): Promise<Pagina[]> {
+  let ps = (await db.paginas.where('espacioId').equals(espacioId).toArray()).filter((p) => !p.enPapeleraEn && !p.esPlantilla && !p.base && p.id !== excluir);
+  const etiqueta = o.etiqueta?.trim().replace(/^#/, '');
+  if (etiqueta) {
+    // #proyecto incluye #proyecto/web, como las etiquetas anidadas
+    const t = normalizar(etiqueta);
+    const con = new Set((await db.etiquetas.where('espacioId').equals(espacioId).toArray()).filter((e) => { const n = normalizar(e.etiqueta); return n === t || n.startsWith(t + '/'); }).map((e) => e.paginaId));
+    ps = ps.filter((p) => con.has(p.id));
+  }
+  if (o.dentroDe) {
+    const hijos = new Map<ID, ID[]>();
+    for (const p of await db.paginas.where('espacioId').equals(espacioId).toArray()) if (p.padreId) hijos.set(p.padreId, [...(hijos.get(p.padreId) ?? []), p.id]);
+    const dentro = new Set<ID>(); const cola = [o.dentroDe];
+    while (cola.length) for (const h of hijos.get(cola.shift()!) ?? []) if (!dentro.has(h)) { dentro.add(h); cola.push(h); }
+    ps = ps.filter((p) => dentro.has(p.id));
+  }
+  const prop = o.conPropiedad?.trim();
+  if (prop) ps = ps.filter((p) => Object.prototype.hasOwnProperty.call(p.propiedades, prop));
+  return ps;
+}
+
+/** Claves de propiedades que tienen esas páginas y la base aún no muestra, con un tipo deducido de sus valores. */
+export function propiedadesSugeridas(def: DefBase, regs: Pagina[]): { clave: string; tipo: TipoProp }[] {
+  const ya = new Set(def.propiedades.map((p) => p.clave));
+  const vals = new Map<string, unknown[]>();
+  for (const r of regs) for (const [k, v] of Object.entries(r.propiedades)) if (!ya.has(k) && k !== 'tags') vals.set(k, [...(vals.get(k) ?? []), v]);
+  return [...vals.entries()].map(([clave, vs]) => {
+    const planos = vs.flatMap((v) => (Array.isArray(v) ? [v.join(', ')] : [v]));
+    let tipo: TipoProp = 'texto';
+    if (vs.some((v) => Array.isArray(v) && v.some((x) => typeof x === 'string' && x.startsWith('[[')))) tipo = 'relacion';
+    else if (vs.some(Array.isArray)) tipo = 'multiseleccion';
+    else if (planos.every((v) => typeof v === 'boolean')) tipo = 'casilla';
+    else if (planos.every((v) => typeof v === 'number')) tipo = 'numero';
+    else if (planos.every((v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v))) tipo = 'fecha';
+    else if (planos.every((v) => typeof v === 'string' && /^https?:\/\//.test(v))) tipo = 'url';
+    else { const d = new Set(planos.map(String)); if (d.size <= 8 && planos.length >= d.size * 2) tipo = 'seleccion'; }
+    return { clave, tipo };
+  }).sort((a, b) => a.clave.localeCompare(b.clave, 'es'));
+}
+
+/** Añade como columnas las propiedades sugeridas (con opciones si son de selección). */
+export async function anadirSugeridas(baseId: ID, sugeridas: { clave: string; tipo: TipoProp }[], regs: Pagina[]) {
+  await guardarDef(baseId, (d) => ({
+    ...d,
+    propiedades: [...d.propiedades, ...sugeridas.filter((s) => !d.propiedades.some((p) => p.clave === s.clave)).map((s): DefProp => {
+      const p: DefProp = { clave: s.clave, nombre: s.clave.charAt(0).toUpperCase() + s.clave.slice(1).replace(/_/g, ' '), tipo: s.tipo };
+      if (s.tipo === 'seleccion' || s.tipo === 'multiseleccion') {
+        const vals = [...new Set(regs.flatMap((r) => { const v = r.propiedades[s.clave]; return Array.isArray(v) ? v.map(String) : v !== undefined && v !== '' ? [String(v)] : []; }))];
+        p.opciones = vals.map((valor, i) => ({ valor, color: COLORES[i % COLORES.length] }));
+      }
+      return p;
+    })],
+  }));
+}
+
+export async function ponerOrigen(baseId: ID, origen?: Origen) {
+  await guardarDef(baseId, (d) => ({ ...d, origen }));
 }
 
 export async function crearRegistro(baseId: ID, valores: Record<string, unknown> = {}, titulo = ''): Promise<Pagina> {
   const b = await db.paginas.get(baseId);
   if (!b?.base) throw new Error('No es una base de datos');
-  const props = Object.fromEntries(Object.entries(valores).filter(([k]) => k !== TITULO));
+  const props: Record<string, unknown> = Object.fromEntries(Object.entries(valores).filter(([k]) => k !== TITULO));
   const plantilla = b.base.plantilla && (await db.paginas.get(b.base.plantilla)) ? b.base.plantilla : undefined;
+  if (esConsulta(b.base)) {
+    // la página nueva nace cumpliendo la consulta, para que no desaparezca nada más crearla
+    const o = b.base.origen;
+    const et = o.etiqueta?.trim().replace(/^#/, '');
+    if (et) props.tags = [...new Set([...(Array.isArray(props.tags) ? props.tags.map(String) : []), et])];
+    if (o.conPropiedad?.trim() && !(o.conPropiedad.trim() in props)) props[o.conPropiedad.trim()] = '';
+    return crearPagina({ espacioId: b.espacioId, padreId: o.dentroDe ?? null, titulo: String(valores[TITULO] ?? titulo), propiedades: props, plantillaId: plantilla });
+  }
   return crearPagina({ espacioId: b.espacioId, padreId: baseId, titulo: String(valores[TITULO] ?? titulo), propiedades: props, plantillaId: plantilla });
 }
 
@@ -93,11 +165,11 @@ export function claveNueva(nombre: string, existentes: string[]): string {
   return k;
 }
 
-export async function anadirPropiedad(baseId: ID, nombre: string, tipo: TipoProp): Promise<string> {
+export async function anadirPropiedad(baseId: ID, nombre: string, tipo: TipoProp, extra: { baseDestino?: ID } = {}): Promise<string> {
   let clave = '';
   await guardarDef(baseId, (d) => {
     clave = claveNueva(nombre, d.propiedades.map((p) => p.clave));
-    d.propiedades.push({ clave, nombre: nombre.trim() || NOMBRE_TIPO[tipo], tipo, ...(tipo === 'seleccion' || tipo === 'multiseleccion' ? { opciones: [] } : {}) });
+    d.propiedades.push({ clave, nombre: nombre.trim() || NOMBRE_TIPO[tipo], tipo, ...(tipo === 'seleccion' || tipo === 'multiseleccion' ? { opciones: [] } : {}), ...(tipo === 'relacion' && extra.baseDestino ? { baseDestino: extra.baseDestino } : {}) });
     return d;
   });
   return clave;
@@ -117,6 +189,7 @@ export function convertir(v: unknown, a: TipoProp): unknown {
     case 'multiseleccion': return Array.isArray(v) ? v.map(String) : txt.split(',').map((s) => s.trim()).filter(Boolean);
     case 'fecha': { const m = /^\d{4}-\d{2}-\d{2}/.exec(txt); return m ? m[0] : undefined; }
     case 'casilla': return v === true || /^(true|sí|si|x|1|hecho)$/i.test(txt);
+    case 'relacion': { const ts = (Array.isArray(v) ? v.map(String) : txt.split(',')).map(tituloDeRelacion).filter(Boolean); return ts.length ? ts.map((t) => `[[${t}]]`) : undefined; }
   }
 }
 
@@ -133,7 +206,8 @@ export async function cambiarTipo(baseId: ID, clave: string, tipo: TipoProp) {
     for (const v of vals) if (!opciones.some((o) => o.valor === v)) opciones = [...opciones, { valor: v, color: COLORES[opciones.length % COLORES.length] }];
   }
   await guardarDef(baseId, (d) => ({ ...d, propiedades: d.propiedades.map((p) => (p.clave === clave ? { ...p, tipo, opciones: tipo === 'seleccion' || tipo === 'multiseleccion' ? opciones : undefined } : p)) }));
-  for (const r of regs) await setValor(r.id, clave, convertir(r.propiedades[clave], tipo));
+  // en una base-consulta las páginas no son «suyas»: cambiar el tipo solo cambia cómo se muestran, no sus datos
+  if (!esConsulta(b?.base)) for (const r of regs) await setValor(r.id, clave, convertir(r.propiedades[clave], tipo));
 }
 
 export async function borrarPropiedad(baseId: ID, clave: string) {
@@ -146,7 +220,8 @@ export async function borrarPropiedad(baseId: ID, clave: string) {
       visibles: v.visibles?.filter((k) => k !== clave),
     })),
   }));
-  for (const r of await registros(baseId)) if (clave in r.propiedades) await setValor(r.id, clave, undefined);
+  const b = await db.paginas.get(baseId);
+  if (!esConsulta(b?.base)) for (const r of await registros(baseId)) if (clave in r.propiedades) await setValor(r.id, clave, undefined);
 }
 
 /** Añade una opción a una selección si no existe (al escribir un valor nuevo). */
@@ -181,6 +256,11 @@ export function colorFila(def: DefBase, vista: Vista, r: Pagina): PillColor | un
   if (valor === undefined || valor === null || valor === '') return undefined;
   return prop.opciones?.find((o) => o.valor === String(valor))?.color;
 }
+
+/** «[[Título]]», «[[Título|alias]]» o «Título» → «Título». */
+export const tituloDeRelacion = (v: string): string => v.trim().replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].split('#')[0].trim();
+/** Títulos enlazados en un valor de relación. */
+export const titulosRelacion = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []).map(tituloDeRelacion).filter(Boolean);
 
 export const colorOpcion = (def: DefProp | undefined, valor: string): PillColor => def?.opciones?.find((o) => o.valor === valor)?.color ?? 'gray';
 
@@ -222,6 +302,13 @@ export function cumple(p: Pagina, f: Filtro, def?: DefProp): boolean {
     case 'fecha': {
       const s = typeof v === 'string' ? v : '';
       if (f.op === 'es') return s === q; if (f.op === 'antes') return !!s && s < String(q); if (f.op === 'despues') return !!s && s > String(q);
+      return true;
+    }
+    case 'relacion': {
+      const ts = (Array.isArray(v) ? v.map(String) : []).map((x) => normalizar(tituloDeRelacion(x)));
+      const b = normalizar(String(q ?? ''));
+      if (f.op === 'contiene' || f.op === 'es') return ts.some((t) => t.includes(b));
+      if (f.op === 'no_contiene' || f.op === 'no_es') return !ts.some((t) => t.includes(b));
       return true;
     }
     case 'multiseleccion': {
@@ -283,6 +370,7 @@ export const OPS: Record<string, { op: Op; label: string; sinValor?: boolean }[]
   multiseleccion: [{ op: 'contiene', label: 'contiene' }, { op: 'no_contiene', label: 'no contiene' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
   fecha: [{ op: 'es', label: 'es el' }, { op: 'antes', label: 'antes del' }, { op: 'despues', label: 'después del' }, { op: 'vacio', label: 'está vacía', sinValor: true }, { op: 'no_vacio', label: 'tiene fecha', sinValor: true }],
   casilla: [{ op: 'es', label: 'es' }],
+  relacion: [{ op: 'contiene', label: 'contiene' }, { op: 'no_contiene', label: 'no contiene' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
   url: [{ op: 'contiene', label: 'contiene' }, { op: 'vacio', label: 'está vacío', sinValor: true }, { op: 'no_vacio', label: 'no está vacío', sinValor: true }],
 };
 

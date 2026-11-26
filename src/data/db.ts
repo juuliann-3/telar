@@ -22,6 +22,7 @@ export interface Pagina {
   padreId: ID | null;
   orden: number;
   icono?: string;
+  portada?: string;                     // 'degradado-N' o una URL https de imagen
   propiedades: Record<string, unknown>; // frontmatter que no es interno (tags, estado, fecha…)
   cuerpo: string;                       // Markdown sin frontmatter
   esPlantilla: 0 | 1;
