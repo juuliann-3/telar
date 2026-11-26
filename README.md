@@ -1,32 +1,22 @@
-# React + TypeScript + Vite
+# Telar
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Notas enlazadas y bases de datos (tabla, tablero, calendario, lista y galería) sobre tus propios archivos Markdown. Funciona sin conexión como app instalable desde el navegador y sincroniza gratis con un repositorio tuyo de GitHub.
 
-Currently, two official plugins are available:
+- **App:** `https://<tu-usuario>.github.io/telar/`
+- **Qué es:** `presentacion.html` · **Privacidad:** `privacidad.html`
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Desarrollo
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci
+npm run dev          # http://localhost:5173
+npx vitest run       # tests unitarios
+npx playwright test  # tests e2e (necesita Chrome)
+npm run build        # versión de producción en dist/
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Cada push a `main` pasa los tests unitarios, construye y publica en GitHub Pages (`.github/workflows/pages.yml`).
+
+## Cómo guarda los datos
+
+En el navegador (IndexedDB). Si conectas GitHub en Ajustes, cada espacio se guarda como Markdown con frontmatter en `espacios/<id>/` de tu repositorio privado. El token solo se envía a `api.github.com`.

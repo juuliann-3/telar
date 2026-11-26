@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; script-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Privacidad y condiciones · Telar</title>
+<meta name="description" content="Qué datos guarda Telar, dónde y cómo borrarlos.">
+<meta name="theme-color" content="#0b6b6b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#fff;--surface:#f7f7f5;--border:#e6e5e1;--text:#1f1f1d;--muted:#5f5e5a;--accent:#0b6b6b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1d;--surface:#222225;--border:#36363b;--text:#e9e9e6;--muted:#a8a8a3;--accent:#5fd0c7}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+a{color:var(--accent)} a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:720px;margin:0 auto;padding:24px 20px 64px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:32px}
+header a{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:700;font-size:1.1rem}
+header img{width:26px;height:26px}
+h1{font-size:2rem;line-height:1.15;margin:0 0 8px}
+h2{font-size:1.2rem;margin:36px 0 8px}
+.fecha{color:var(--muted);margin:0 0 24px}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left;vertical-align:top}
+th{font-weight:600}
+.caja{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+footer{margin-top:48px;color:var(--muted);font-size:.875rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><a href="presentacion.html"><img src="favicon.svg" alt="" width="26" height="26">Telar</a></header>
+  <main>
+    <h1>Privacidad y condiciones</h1>
+    <p class="fecha">Última actualización: 26 de noviembre de 2026</p>
+
+    <p class="caja"><strong>En corto:</strong> Telar no tiene servidor propio, ni cuentas, ni cookies, ni analítica. Tus notas se guardan en tu dispositivo. Solo salen de él si tú conectas tu propia cuenta de GitHub, y entonces van a <em>tu</em> repositorio.</p>
+
+    <h2>Qué se guarda y dónde</h2>
+    <table>
+      <thead><tr><th scope="col">Dato</th><th scope="col">Dónde</th><th scope="col">Quién lo ve</th></tr></thead>
+      <tbody>
+        <tr><td>Tus notas, bases, ajustes y espacios</td><td>En el navegador de este dispositivo (IndexedDB)</td><td>Solo tú, en este dispositivo</td></tr>
+        <tr><td>Borradores sin guardar, pestañas abiertas, tema</td><td>En el navegador (localStorage)</td><td>Solo tú</td></tr>
+        <tr><td>Tus notas, si conectas GitHub</td><td>En el repositorio que tú elijas, en tu cuenta de GitHub</td><td>Quien tenga acceso a ese repositorio (si es privado, solo tú)</td></tr>
+        <tr><td>El token de GitHub que pegas</td><td>Solo en este navegador. Solo se envía a <code>api.github.com</code></td><td>Nadie más; puedes revocarlo en GitHub cuando quieras</td></tr>
+        <tr><td>Páginas que publicas con «Compartir → Publicar»</td><td>En tu repositorio público de GitHub Pages</td><td><strong>Cualquiera con el enlace</strong>: es público a propósito</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Terceros que intervienen</h2>
+    <p><strong>GitHub</strong> (GitHub, Inc., filial de Microsoft):</p>
+    <ul>
+      <li>sirve los archivos de la app en GitHub Pages;</li>
+      <li>si conectas tu cuenta, guarda tus notas en tu repositorio y publica tus páginas.</li>
+    </ul>
+    <p>GitHub trata esos datos según su propia declaración de privacidad. Como cualquier servidor web, puede registrar tu dirección IP cuando descargas la app. Ese es el único tercero. Telar no carga fuentes, scripts ni imágenes de otros sitios, salvo las imágenes de portada que tú enlaces, que se piden a la web donde estén.</p>
+
+    <h2>Cookies y seguimiento</h2>
+    <p>Ninguno. Telar no usa cookies ni analítica, y no tiene publicidad. Lo único que guarda en el navegador es lo necesario para que la app funcione, y por eso no hay banner de cookies.</p>
+
+    <h2>Cómo borrarlo todo</h2>
+    <ul>
+      <li><strong>Un espacio:</strong> Ajustes → Este espacio → Borrar espacio.</li>
+      <li><strong>El acceso a GitHub:</strong> Ajustes → Sincronización con GitHub → Olvidar token. Revócalo también en GitHub (Settings → Developer settings → Personal access tokens).</li>
+      <li><strong>Todo lo del navegador:</strong> borra los datos de este sitio en la configuración de tu navegador. Si instalaste la app, desinstalarla también los borra.</li>
+      <li><strong>Lo que está en tu GitHub:</strong> es tuyo; bórralo o archívalo desde GitHub.</li>
+    </ul>
+
+    <h2>Condiciones de uso</h2>
+    <p>Telar es un proyecto personal y se ofrece tal cual, gratis y sin garantías. Haz copias de lo importante: la sincronización con GitHub y «Exportar a .zip» sirven para eso. Tu contenido es tuyo y Telar no reclama ningún derecho sobre él. Lo que publicas con «Publicar» es responsabilidad de quien lo publica.</p>
+  </main>
+  <footer><a href="presentacion.html">Volver a la presentación</a> · <a href="./">Abrir Telar</a></footer>
+</div>
+</body>
+</html>

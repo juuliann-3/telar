@@ -233,6 +233,7 @@ export function Ajustes({ esp }: { esp?: string }) {
     <Pagina_>
       <Titulo>Ajustes</Titulo>
       <section className="border-t border-border py-6">
+        <p className="mb-6 text-sm text-text-muted"><a className="text-accent underline" href="./privacidad.html">Privacidad y condiciones</a> · <a className="text-accent underline" href="./presentacion.html">Qué es Telar</a></p>
         <h2 className="mb-3 font-medium">Apariencia</h2>
         <div role="radiogroup" aria-label="Tema" className="inline-flex rounded-md border border-border p-0.5">
           {temas.map((t) => (
