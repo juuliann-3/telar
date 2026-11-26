@@ -8,6 +8,7 @@ import { Button, IconButton, Pill, Tooltip } from '../ui/base';
 import { Menu, Popover, useToast } from '../ui/overlays';
 import { EmptyState } from '../ui/db';
 import { bufferTitulo, teclado, useEstado } from '../lib/estado';
+import { descargar as guardarArchivo } from '../lib/nativo';
 import { href, ir } from '../lib/router';
 import { AnadirPortada, Portada } from './Portada';
 import { usePestanas } from '../lib/pestanas';
@@ -248,10 +249,7 @@ export default function PageScreen({ esp, id, ancla }: { esp: string; id: string
     );
   }
 
-  const descargar = () => {
-    const b = new Blob([archivoDe(p)], { type: 'text/markdown' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${nombreArchivo(p.titulo)}.md`; a.click(); URL.revokeObjectURL(a.href);
-  };
+  const descargarMd = () => guardarArchivo(new Blob([archivoDe(p)], { type: 'text/markdown' }), `${nombreArchivo(p.titulo)}.md`);
 
   const header = (
     <>
@@ -271,7 +269,7 @@ export default function PageScreen({ esp, id, ancla }: { esp: string; id: string
         { label: 'Copiar enlace interno', icon: <Link2 />, onSelect: () => { navigator.clipboard?.writeText(`[[${p.titulo}]]`); toast({ kind: 'success', text: 'Copiado [[enlace]]' }); } },
         { label: 'Duplicar', icon: <Copy />, onSelect: async () => { const c = await duplicarPagina(p.id); if (c) ir({ s: 'pagina', esp, id: c.id }); } },
         { label: 'Nueva subpágina', icon: <Plus />, onSelect: async () => { const c = await crearPagina({ espacioId: esp, padreId: p.id }); ir({ s: 'pagina', esp, id: c.id }); } },
-        { label: 'Descargar como .md', icon: <Download />, onSelect: descargar },
+        { label: 'Descargar como .md', icon: <Download />, onSelect: descargarMd },
         { label: 'Compartir…', icon: <Share2 />, onSelect: () => setCompartir(true) },
         { separator: true },
         { label: 'Mover a la papelera', icon: <Trash2 />, danger: true, onSelect: async () => { await aPapelera(p.id); toast({ kind: 'success', text: 'Movida a la papelera', action: { label: 'Deshacer', run: () => restaurar(p.id) } }); ir({ s: 'inicio', esp }); } },

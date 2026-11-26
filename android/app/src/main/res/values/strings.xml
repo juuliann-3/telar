@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Telar</string>
+    <string name="title_activity_main">Telar</string>
+    <string name="package_name">es.telar.app</string>
+    <string name="custom_url_scheme">es.telar.app</string>
+</resources>

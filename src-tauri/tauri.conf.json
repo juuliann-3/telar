@@ -1,0 +1,67 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Telar",
+  "version": "../package.json",
+  "identifier": "es.telar.app",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Telar",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 380,
+        "minHeight": 500,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi",
+      "dmg",
+      "app",
+      "appimage",
+      "deb"
+    ],
+    "publisher": "Telar",
+    "shortDescription": "Notas enlazadas y bases de datos en tus propios archivos",
+    "longDescription": "Notas en Markdown con bases de datos (tabla, tablero, calendario), sin conexión y con sincronización gratis con tu propio GitHub.",
+    "category": "Productivity",
+    "copyright": "",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "languages": [
+          "Spanish",
+          "English"
+        ],
+        "installMode": "currentUser"
+      },
+      "wix": {
+        "language": [
+          "es-ES",
+          "en-US"
+        ]
+      }
+    }
+  }
+}

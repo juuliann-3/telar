@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# claves de firma: nunca en el repositorio
+*.jks
+*.keystore
+*.p12
+# compilación de escritorio
+src-tauri/target
+src-tauri/gen

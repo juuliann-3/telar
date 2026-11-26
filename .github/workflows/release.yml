@@ -1,0 +1,107 @@
+# Instaladores de Telar en cada versión: al subir una etiqueta v1.0.0, v1.1.0…
+#   Windows (.exe y .msi), Mac (.dmg, Intel y Apple Silicon), Linux (.AppImage y .deb) y Android (.apk)
+# Todo se cuelga en la página Releases del repositorio.
+name: Instaladores
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  crear-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Telar ${{ github.ref_name }}
+          body: |
+            **Cómo instalar**
+
+            - **Windows:** descarga el `.exe` (o el `.msi`). Si aparece «Windows protegió su PC», pulsa *Más información → Ejecutar de todas formas* (el instalador no está firmado con un certificado de pago).
+            - **Mac:** descarga el `.dmg` y arrastra Telar a Aplicaciones. La primera vez, ábrela con *clic derecho → Abrir* (no está notarizada por Apple).
+            - **Linux:** el `.AppImage` (dale permiso de ejecución) o el `.deb`.
+            - **Android:** descarga el `.apk` en el móvil y ábrelo. Te pedirá permitir instalar apps de este origen.
+            - **iPhone / iPad:** abre la web de Telar en Safari → Compartir → *Añadir a pantalla de inicio*.
+
+            Tus notas se guardan en el dispositivo. Para tenerlas en todos, conecta tu GitHub en Ajustes.
+
+  escritorio:
+    needs: crear-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ''
+          - os: macos-latest
+            args: '--target universal-apple-darwin'
+          - os: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Librerías de Linux
+        if: matrix.os == 'ubuntu-22.04'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Telar ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
+
+  android:
+    needs: crear-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Compilar el .apk (firmado con tu clave si está en los secretos; si no, de prueba)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          TELAR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TELAR_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TELAR_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TELAR_VERSION_CODE: ${{ github.run_number }}
+        working-directory: android
+        run: |
+          VERSION=$(node -p "require('../package.json').version")
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/telar.jks"
+            export TELAR_KEYSTORE="$RUNNER_TEMP/telar.jks"
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../Telar_${VERSION}_android.apk"
+          else
+            echo "::warning::Sin clave de firma: se genera un .apk de prueba (debug). Para poder actualizar sin desinstalar, añade tu clave a los secretos."
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../Telar_${VERSION}_android_prueba.apk"
+          fi
+          rm -f "$RUNNER_TEMP/telar.jks"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: Telar_*.apk

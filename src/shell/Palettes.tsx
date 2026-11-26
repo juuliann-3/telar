@@ -1,3 +1,4 @@
+import { descargar } from '../lib/nativo';
 // S09 Buscador (Ctrl K / Ctrl O) y S10 Paleta de comandos (Ctrl P).
 import { useEffect, useId, useState } from 'react';
 import * as DialogP from '@radix-ui/react-dialog';
@@ -117,7 +118,7 @@ export function Comandos({ esp, paginaActual }: { esp: ID; paginaActual?: Pagina
     { id: 'barra', label: 'Mostrar u ocultar barra lateral', group: 'Vista', icon: <PanelLeft />, shortcut: 'Ctrl \\', run: alternarBarra },
     { id: 'panel', label: 'Mostrar u ocultar panel de enlaces', group: 'Vista', icon: <PanelRight />, run: alternarPanel },
     { id: 'zip', label: 'Exportar espacio a .zip', group: 'Datos', icon: <Download />, keywords: 'descargar copia', run: async () => {
-      const b = await exportarZip(esp); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'notas.zip'; a.click(); URL.revokeObjectURL(a.href);
+      const b = await exportarZip(esp); await descargar(b, 'notas.zip');
     } },
   ];
   return (

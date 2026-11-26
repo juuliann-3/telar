@@ -9,6 +9,7 @@ import { Dialog, useToast } from '../ui/overlays';
 import { EmptyState } from '../ui/db';
 import { cn } from '../ui/cn';
 import { useEstado, type Tema } from '../lib/estado';
+import { descargar } from '../lib/nativo';
 import { href, ir } from '../lib/router';
 import Shell from '../shell/Shell';
 import { GitHubAjustes } from './GitHubAjustes';
@@ -248,7 +249,7 @@ export function Ajustes({ esp }: { esp?: string }) {
           <div className="max-w-sm"><Input label="Nombre del espacio" defaultValue={espacio.nombre} key={espacio.nombre} onBlur={(e) => renombrarEspacio(esp, e.target.value)} /></div>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button icon={<Download className="size-4" />} onClick={async () => {
-              const b = await exportarZip(esp); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${espacio.nombre}.zip`; a.click(); URL.revokeObjectURL(a.href);
+              const b = await exportarZip(esp); await descargar(b, `${espacio.nombre}.zip`);
             }}>Exportar a .zip (Markdown)</Button>
             <Button onClick={async () => { await reindexarEspacio(esp); toast({ kind: 'success', text: 'Índices reconstruidos' }); }}>Reindexar enlaces y etiquetas</Button>
             <Button variant="ghost" className="text-danger" icon={<Trash2 className="size-4" />} onClick={() => setBorrar(true)}>Borrar espacio</Button>
