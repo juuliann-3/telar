@@ -12,6 +12,19 @@ import { ErrorGitHub, GitHub, shaBlob } from './github';
 export interface ConfigSync { repo: string; token: string; dispositivo?: string; publico?: string }
 export interface Resultado { subidos: number; bajados: number; conflictos: string[]; commit?: string }
 
+/** Forma de los slugs que genera la app (slugDe). Todo lo demás se descarta. */
+export const SLUG_OK = /^[a-z0-9-]{1,64}$/;
+export interface PublicacionGuardada { paginaId: ID; slug: string; titulo: string; subpaginas: boolean; publicadaEn: number; por?: ID }
+/** La lista de publicaciones llega del repo de datos, que puede escribir otra persona o dispositivo:
+ *  solo se aceptan entradas con la forma que genera la app (el slug acaba en HTML publicado y en rutas de la API). */
+export function publicacionesValidas(v: unknown): PublicacionGuardada[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is PublicacionGuardada => !!x && typeof x === 'object'
+    && typeof x.paginaId === 'string' && typeof x.slug === 'string' && SLUG_OK.test(x.slug)
+    && typeof x.titulo === 'string' && typeof x.subpaginas === 'boolean' && typeof x.publicadaEn === 'number'
+    && (x.por === undefined || typeof x.por === 'string'));
+}
+
 const GESTIONADO = (p: string) => p.startsWith('espacios/') || p === '.app/config.json' || p === '.app/publicaciones.json';
 
 export async function leerConfig(): Promise<ConfigSync | null> {
@@ -158,7 +171,7 @@ async function aplicarRemoto(remoto: Map<string, string>, textos: Map<string, st
     } catch { /* */ }
   }
   const pubTxt = textos.get('.app/publicaciones.json');
-  if (pubTxt) { try { await db.ajustes.put({ clave: 'publicaciones', valor: JSON.parse(pubTxt) }); } catch { /* */ } }
+  if (pubTxt) { try { await db.ajustes.put({ clave: 'publicaciones', valor: publicacionesValidas(JSON.parse(pubTxt)) }); } catch { /* */ } }
 
   // ---- páginas ----
   const idPorRuta = new Map<string, ID>();

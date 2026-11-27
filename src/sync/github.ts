@@ -12,6 +12,14 @@ export class ErrorGitHub extends Error {
   }
 }
 
+/** Ruta de la Contents API: se rechazan segmentos vacíos, «.» y «..», porque fetch los normaliza
+ *  y la petición podría salir del repositorio configurado. */
+export function rutaSegura(path: string): string {
+  const seg = path.split('/');
+  if (seg.some((s) => s === '' || s === '.' || s === '..')) throw new ErrorGitHub(0, 'otro', 'Ruta de archivo no válida');
+  return seg.map(encodeURIComponent).join('/');
+}
+
 export interface Cabeza { commit: string; arbol: string }
 export interface Entrada { path: string; sha: string }
 
@@ -152,7 +160,7 @@ export class GitHub {
   /* --- Contents API (para publicar archivos sueltos en el repo público) --- */
   async shaDe(path: string): Promise<string | null> {
     try {
-      const r = await this.pedir<{ sha: string }>('GET', `/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${this.rama}`);
+      const r = await this.pedir<{ sha: string }>('GET', `/contents/${rutaSegura(path)}?ref=${this.rama}`);
       return r.sha;
     } catch (e) {
       if (e instanceof ErrorGitHub && e.status === 404) return null;
@@ -163,12 +171,12 @@ export class GitHub {
   async ponerArchivo(path: string, texto: string, mensaje: string) {
     const sha = await this.shaDe(path);
     if (sha && sha === (await shaBlob(texto))) return; // sin cambios
-    await this.pedir('PUT', `/contents/${path.split('/').map(encodeURIComponent).join('/')}`, { message: mensaje, content: aBase64(texto), branch: this.rama, ...(sha ? { sha } : {}) });
+    await this.pedir('PUT', `/contents/${rutaSegura(path)}`, { message: mensaje, content: aBase64(texto), branch: this.rama, ...(sha ? { sha } : {}) });
   }
 
   async borrarArchivo(path: string, mensaje: string) {
     const sha = await this.shaDe(path);
     if (!sha) return;
-    await this.pedir('DELETE', `/contents/${path.split('/').map(encodeURIComponent).join('/')}`, { message: mensaje, sha, branch: this.rama });
+    await this.pedir('DELETE', `/contents/${rutaSegura(path)}`, { message: mensaje, sha, branch: this.rama });
   }
 }

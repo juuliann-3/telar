@@ -9,11 +9,12 @@ import { db, type ID, type Pagina } from '../data/db';
 import { descendientes } from '../data/repo';
 import { normalizar } from '../data/text';
 import { GitHub } from './github';
-import { leerConfig } from './motor';
+import { leerConfig, publicacionesValidas } from './motor';
 
 export interface Publicacion { paginaId: ID; slug: string; titulo: string; subpaginas: boolean; publicadaEn: number; por?: ID }
 
-export const leerPublicaciones = async (): Promise<Publicacion[]> => ((await db.ajustes.get('publicaciones'))?.valor as Publicacion[]) ?? [];
+// Se valida también al leer: lo guardado antes de esta comprobación puede venir del repo sin revisar.
+export const leerPublicaciones = async (): Promise<Publicacion[]> => publicacionesValidas((await db.ajustes.get('publicaciones'))?.valor);
 const guardarPublicaciones = (v: Publicacion[]) => db.ajustes.put({ clave: 'publicaciones', valor: v });
 
 export const slugDe = (p: Pagina) => `${normalizar(p.titulo || 'pagina').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'pagina'}-${p.id.slice(-6).toLowerCase()}`;
@@ -61,6 +62,7 @@ ul.indice{padding:0;list-style:none}ul.indice li{padding:8px 0;border-bottom:1px
 function plantilla(titulo: string, cuerpo: string, extra = ''): string {
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex"><title>${esc(titulo)}</title><style>${CSS}</style></head>
 <body><main>${extra}${cuerpo}<footer>Publicado desde mis notas</footer></main></body></html>
 `;
@@ -78,7 +80,7 @@ async function cliente(): Promise<{ gh: GitHub; repoPublico: string }> {
 
 async function subirIndice(gh: GitHub, pubs: Publicacion[]) {
   const lista = pubs.filter((p) => !p.por).sort((a, b) => b.publicadaEn - a.publicadaEn)
-    .map((p) => `<li><a href="p/${p.slug}/">${esc(p.titulo || 'Sin título')}</a></li>`).join('');
+    .map((p) => `<li><a href="p/${esc(p.slug)}/">${esc(p.titulo || 'Sin título')}</a></li>`).join('');
   await gh.ponerArchivo('index.html', plantilla('Páginas publicadas', `<h1 class="t">Páginas publicadas</h1><ul class="indice">${lista || '<li>Nada publicado todavía.</li>'}</ul>`), 'Actualiza el índice');
 }
 

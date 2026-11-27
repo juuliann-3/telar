@@ -230,6 +230,60 @@ describe('publicar con GitHub falso', () => {
   });
 });
 
+describe('publicaciones que llegan del repo de datos (auditoría)', () => {
+  const XSS = 'a/"><script>alert(1)</script><a href="';
+  const TRAVESIA = '../../../otro-repo/contents/docs';
+
+  it('descarta slugs con HTML o «..» al sincronizar y el índice publicado sale limpio', async () => {
+    const datos = crearGitHubFalso();
+    const pub = crearGitHubFalso({ publico: true });
+    const a = await dispositivo(datos);
+    const esp = await espacioCon(a);
+    const p = await a.repo.crearPagina({ espacioId: esp, titulo: 'Mía', cuerpo: 'hola' });
+    await a.sync();
+    const buena = { paginaId: 'OTRA', slug: 'otra-abc123', titulo: 'Otra', subpaginas: false, publicadaEn: 1 };
+    await datos.editarExterno({ '.app/publicaciones.json': JSON.stringify([
+      buena,
+      { paginaId: 'X', slug: XSS, titulo: 'Inocente', subpaginas: false, publicadaEn: 2 },
+      { paginaId: 'Y', slug: TRAVESIA, titulo: 'x', subpaginas: false, publicadaEn: 3, por: p.id },
+      { paginaId: 'Z', slug: 'sin-tipos' },
+    ]) });
+    await a.sync();
+    const { publicar, despublicar, leerPublicaciones } = await import('./publicar');
+    expect(await leerPublicaciones()).toEqual([buena]);
+
+    await a.db.ajustes.bulkPut([{ clave: 'github', valor: { repo: 'julian/notas-datos', publico: 'julian/notas-publicadas' } }, { clave: 'github-token', valor: 'token-bueno' }]);
+    const orig = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = ((u: RequestInfo | URL, i?: RequestInit) => { urls.push(new Request(u).url); return pub.fetch(u, i); }) as typeof fetch;
+    try {
+      await publicar(p.id, false);
+      const indice = pub.archivos().get('index.html')!;
+      expect(indice).not.toMatch(/<script/i);
+      expect(indice).toContain('href="p/otra-abc123/"');
+      expect(indice).toContain('Content-Security-Policy');
+      await despublicar(p.id);
+      expect(urls.every((u) => u.startsWith('https://api.github.com/repos/julian/notas-publicadas'))).toBe(true);
+    } finally { globalThis.fetch = orig; }
+  });
+
+  it('también filtra lo que ya estaba guardado antes del arreglo', async () => {
+    const a = await dispositivo(crearGitHubFalso());
+    await a.db.ajustes.put({ clave: 'publicaciones', valor: [{ paginaId: 'X', slug: TRAVESIA, titulo: 'x', subpaginas: false, publicadaEn: 1 }] });
+    const { leerPublicaciones } = await import('./publicar');
+    expect(await leerPublicaciones()).toEqual([]);
+    await a.db.ajustes.put({ clave: 'publicaciones', valor: { no: 'es un array' } });
+    expect(await leerPublicaciones()).toEqual([]);
+  });
+
+  it('la Contents API rechaza rutas con «..», «.» o segmentos vacíos', async () => {
+    const { rutaSegura } = await import('./github');
+    expect(rutaSegura('p/mi-pagina/index.html')).toBe('p/mi-pagina/index.html');
+    expect(rutaSegura('p/año nuevo/index.html')).toBe('p/a%C3%B1o%20nuevo/index.html');
+    for (const r of [`p/${TRAVESIA}/index.html`, 'p/./x', 'p//x', '/x', '..']) expect(() => rutaSegura(r)).toThrow('Ruta de archivo no válida');
+  });
+});
+
 describe('bases y sync', () => {
   it('una base con registros viaja entera entre dispositivos', async () => {
     const gh = crearGitHubFalso();
